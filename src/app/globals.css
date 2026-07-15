@@ -1,0 +1,14 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html, body {
+  overflow-x: hidden;
+  max-width: 100vw;
+}
+
+@layer utilities {
+  .font-cursive {
+    font-family: var(--font-great-vibes);
+  }
+}

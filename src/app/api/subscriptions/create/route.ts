@@ -1,0 +1,81 @@
+import { NextResponse } from "next/server";
+import { createClient } from "@/lib/supabase/server";
+
+export async function POST(request: Request) {
+  try {
+    const supabase = await createClient();
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
+    const { plan_id } = await request.json();
+
+    // Buscar plano
+    const { data: plan } = await supabase
+      .from("plans")
+      .select("*")
+      .eq("id", plan_id)
+      .single();
+
+    if (!plan) return NextResponse.json({ error: "Plano nao encontrado" }, { status: 404 });
+
+    // Buscar empresa do usuario
+    const { data: company } = await supabase
+      .from("companies")
+      .select("id")
+      .eq("owner_id", user.id)
+      .single();
+
+    if (!company) return NextResponse.json({ error: "Empresa nao encontrada" }, { status: 400 });
+
+    // Criar preferencia de pagamento no Mercado Pago via API HTTP
+    const response = await fetch("https://api.mercadopago.com/preapproval", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${process.env.MERCADOPAGO_ACCESS_TOKEN}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        reason: `Assinatura ${plan.name}`,
+        auto_recurring: {
+          frequency: 1,
+          frequency_type: "months",
+          transaction_amount: plan.price,
+          currency_id: "BRL",
+        },
+        payer_email: user.email,
+        back_url: `${process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000"}/dashboard/planos/confirmacao`,
+        status: "pending",
+      }),
+    });
+
+    const preapproval = await response.json();
+
+    if (!response.ok) {
+      return NextResponse.json({ error: preapproval.message || "Erro no Mercado Pago" }, { status: 400 });
+    }
+
+    // Salvar subscription no banco
+    const { error: subError } = await supabase
+      .from("subscriptions")
+      .insert({
+        company_id: company.id,
+        plan_id: plan.id,
+        status: "pending",
+        mercadopago_preapproval_id: preapproval.id,
+        current_period_start: new Date().toISOString(),
+      });
+
+    if (subError) {
+      console.error("Erro ao salvar subscription:", subError);
+    }
+
+    return NextResponse.json({
+      init_point: preapproval.init_point,
+      sandbox_init_point: preapproval.sandbox_init_point,
+      preapproval_id: preapproval.id,
+    });
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : "Erro interno";
+    return NextResponse.json({ error: message }, { status: 500 });
+  }
+}

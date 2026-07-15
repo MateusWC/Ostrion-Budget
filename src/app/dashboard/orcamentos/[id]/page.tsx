@@ -1,0 +1,303 @@
+"use client";
+
+import { useParams } from "next/navigation";
+import Link from "next/link";
+import { useState, useEffect } from "react";
+import { supabase } from "@/lib/supabase";
+import BudgetPDFDownload from "@/components/BudgetPDF";
+import type { Budget, BudgetItem, Company } from "@/types";
+
+function StatusBadge({ status }: { status: string }) {
+  const styles: Record<string, string> = {
+    draft: "bg-gray-100 text-gray-700",
+    sent: "bg-blue-100 text-blue-700",
+    accepted: "bg-green-100 text-green-700",
+    rejected: "bg-red-100 text-red-700",
+  };
+  const labels: Record<string, string> = {
+    draft: "Rascunho",
+    sent: "Enviado",
+    accepted: "Aceito",
+    rejected: "Rejeitado",
+  };
+  return (
+    <span className={`px-3 py-1 rounded-full text-xs font-semibold ${styles[status] || ""}`}>
+      {labels[status] || status}
+    </span>
+  );
+}
+
+export default function ViewOrcamentoPage() {
+  const { id } = useParams<{ id: string }>();
+  const [budget, setBudget] = useState<Budget | null>(null);
+  const [items, setItems] = useState<BudgetItem[]>([]);
+  const [company, setCompany] = useState<Company | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  async function loadBudget() {
+    const { data: b, error } = await supabase
+      .from("budgets")
+      .select("*")
+      .eq("id", id)
+      .single();
+
+    if (error || !b) { setBudget(null); setLoading(false); return; }
+
+    const { data: it } = await supabase
+      .from("budget_items")
+      .select("*")
+      .eq("budget_id", id)
+      .order("order_index");
+
+    const { data: co } = await supabase
+      .from("companies")
+      .select("*")
+      .eq("id", b.company_id)
+      .single();
+
+    setBudget(b);
+    setItems(it || []);
+    setCompany(co);
+    setLoading(false);
+  }
+
+  async function updateStatus(newStatus: string) {
+    const { error } = await supabase
+      .from("budgets")
+      .update({ status: newStatus, updated_at: new Date().toISOString() })
+      .eq("id", id);
+
+    if (!error) loadBudget();
+  }
+
+  useEffect(() => { loadBudget(); }, [id]);
+
+  if (loading) {
+    return (
+      <div className="text-center py-16">
+        <div className="w-8 h-8 border-4 border-blue-600 border-t-transparent rounded-full animate-spin mx-auto" />
+        <p className="text-gray-400 text-sm mt-4">Carregando...</p>
+      </div>
+    );
+  }
+
+  if (!budget) {
+    return (
+      <div className="text-center py-16">
+        <h2 className="text-xl font-bold text-gray-800 mb-2">Orcamento nao encontrado</h2>
+        <Link href="/dashboard/orcamentos" className="text-blue-600 hover:underline">
+          Voltar para orcamentos
+        </Link>
+      </div>
+    );
+  }
+
+  return (
+    <div className="w-full min-w-0">
+      <div className="flex flex-wrap items-center justify-between mb-6 gap-2">
+        <div>
+          <Link href="/dashboard/orcamentos" className="text-sm text-blue-600 hover:underline mb-2 inline-block">
+            &larr; Voltar para orcamentos
+          </Link>
+          <h1 className="text-2xl font-bold text-gray-800">Orcamento #{budget.id.split("-").pop()}</h1>
+        </div>
+        <StatusBadge status={budget.status} />
+      </div>
+
+      <div className="grid lg:grid-cols-3 gap-4 sm:gap-6">
+        <div className="lg:col-span-2 min-w-0 space-y-4 sm:space-y-6">
+          {/* Dados da empresa e cliente */}
+          <div className="bg-white rounded-xl shadow-md p-4 sm:p-6">
+            <div className="grid sm:grid-cols-2 gap-4 sm:gap-6">
+              <div>
+                <p className="text-xs text-gray-400 uppercase font-semibold mb-2">Emitido por</p>
+                <p className="font-bold text-gray-800 text-lg">{company?.name ?? "Empresa"}</p>
+                <p className="text-sm text-gray-500">{company?.document ?? ""}</p>
+              </div>
+              <div>
+                <p className="text-xs text-gray-400 uppercase font-semibold mb-2">Cliente</p>
+                <p className="font-bold text-gray-800 text-lg">{budget.client_name}</p>
+                <p className="text-sm text-gray-500">{budget.client_document}</p>
+                {budget.client_phone && <p className="text-sm text-gray-500">{budget.client_phone}</p>}
+              </div>
+            </div>
+          </div>
+
+          {/* Itens */}
+          <div className="bg-white rounded-xl shadow-md p-4 sm:p-6">
+            <h2 className="text-lg font-bold text-gray-800 mb-4">Itens do Orcamento</h2>
+
+            {/* Cards - Mobile */}
+            <div className="md:hidden space-y-3">
+              {items.map((item) => (
+                <div key={item.id} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
+                  <div className="flex-1 min-w-0 mr-3">
+                    <p className="text-sm font-medium text-gray-800 truncate">{item.description}</p>
+                    <p className="text-xs text-gray-500 mt-0.5">
+                      {item.quantity}x R$ {item.unit_price.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}
+                    </p>
+                  </div>
+                  <span className="text-sm font-bold text-gray-800 shrink-0">
+                    R$ {item.total.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}
+                  </span>
+                </div>
+              ))}
+              <div className="flex justify-between items-center p-3 bg-blue-50 rounded-lg">
+                <span className="font-bold text-gray-800">Total</span>
+                <span className="text-lg font-bold text-gray-800">
+                  R$ {budget.total.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}
+                </span>
+              </div>
+            </div>
+
+            {/* Tabela - Desktop */}
+            <div className="hidden md:block">
+            <div className="overflow-x-auto">
+            <table className="w-full min-w-[500px]">
+              <thead>
+                <tr className="border-b text-left">
+                  <th className="pb-3 text-xs font-semibold text-gray-500 uppercase">Item</th>
+                  <th className="pb-3 text-xs font-semibold text-gray-500 uppercase text-right">Qtd</th>
+                  <th className="pb-3 text-xs font-semibold text-gray-500 uppercase text-right">Valor Unit.</th>
+                  <th className="pb-3 text-xs font-semibold text-gray-500 uppercase text-right">Total</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y">
+                {items.map((item) => (
+                  <tr key={item.id}>
+                    <td className="py-3 text-gray-800 max-w-xs break-words">{item.description}</td>
+                    <td className="py-3 text-right text-gray-600">{item.quantity}</td>
+                    <td className="py-3 text-right text-gray-600">
+                      R$ {item.unit_price.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}
+                    </td>
+                    <td className="py-3 text-right font-semibold text-gray-800">
+                      R$ {item.total.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+              <tfoot>
+                <tr className="border-t-2">
+                  <td colSpan={3} className="py-4 text-right font-bold text-gray-800 text-lg">
+                    Total
+                  </td>
+                  <td className="py-4 text-right font-bold text-gray-800 text-lg">
+                    R$ {budget.total.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}
+                  </td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+          </div>
+          </div>
+
+          {/* Condicoes */}
+          <div className="bg-white rounded-xl shadow-md p-4 sm:p-6">
+            <h2 className="text-lg font-bold text-gray-800 mb-4">Condicoes</h2>
+            <div className="grid sm:grid-cols-2 gap-4 text-sm">
+              <div>
+                <p className="text-gray-400">Validade</p>
+                <p className="font-medium text-gray-800">
+                  {new Date(budget.valid_until + "T00:00:00").toLocaleDateString("pt-BR")}
+                </p>
+              </div>
+              <div>
+                <p className="text-gray-400">Pagamento</p>
+                <p className="font-medium text-gray-800 break-words">{budget.payment_terms}</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Sidebar de acoes */}
+        <div className="min-w-0 space-y-4">
+          <div className="bg-white rounded-xl shadow-md p-4 sm:p-6">
+            <h3 className="font-bold text-gray-800 mb-4">Resumo</h3>
+            <div className="space-y-3 text-sm">
+              <div className="flex justify-between gap-2">
+                <span className="text-gray-500 shrink-0">Status</span>
+                <StatusBadge status={budget.status} />
+              </div>
+              <div className="flex justify-between gap-2">
+                <span className="text-gray-500 shrink-0">Criado em</span>
+                <span className="text-gray-700 text-right">
+                  {new Date(budget.created_at).toLocaleDateString("pt-BR")}
+                </span>
+              </div>
+              <div className="flex justify-between gap-2">
+                <span className="text-gray-500 shrink-0">Valido ate</span>
+                <span className="text-gray-700 text-right">
+                  {new Date(budget.valid_until + "T00:00:00").toLocaleDateString("pt-BR")}
+                </span>
+              </div>
+              <div className="border-t pt-3 flex justify-between gap-2">
+                <span className="text-gray-500 font-semibold shrink-0">Total</span>
+                <span className="text-xl font-bold text-gray-800">
+                  R$ {budget.total.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          {budget.status === "draft" && (
+            <>
+              <Link href={`/dashboard/orcamentos/novo?edit=${budget.id}`} className="block w-full py-3 bg-gradient-to-r from-blue-600 to-purple-600 text-white rounded-lg font-semibold hover:shadow-lg transition text-center">
+                Editar Orcamento
+              </Link>
+              <button
+                onClick={() => updateStatus("sent")}
+                className="w-full py-3 bg-green-600 text-white rounded-lg font-semibold hover:bg-green-700 transition"
+              >
+                Marcar como Enviado
+              </button>
+            </>
+          )}
+
+          {budget.status === "sent" && (
+            <button
+              onClick={() => updateStatus("accepted")}
+              className="w-full py-3 bg-green-600 text-white rounded-lg font-semibold hover:bg-green-700 transition"
+            >
+              Marcar como Aceito
+            </button>
+          )}
+
+          {company && (
+            <BudgetPDFDownload
+              budget={budget}
+              items={items}
+              company={company}
+              label="Download PDF"
+              className="w-full py-3 border-2 border-gray-200 text-gray-600 rounded-lg font-semibold hover:border-gray-300 transition"
+            />
+          )}
+
+          {budget.status === "sent" && (
+            <div className="bg-blue-50 rounded-xl p-3 sm:p-4 text-sm">
+              <p className="font-semibold text-blue-800 mb-2">Link publico</p>
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                <input
+                  type="text"
+                  readOnly
+                  value={`${typeof window !== "undefined" ? window.location.origin : ""}/o/${budget.public_token}`}
+                  className="w-full min-w-0 px-3 py-2 bg-white border border-blue-200 rounded-lg text-xs text-gray-600"
+                />
+                <button className="px-3 py-2 bg-blue-600 text-white text-xs rounded-lg font-medium hover:bg-blue-700 transition whitespace-nowrap">
+                  Copiar
+                </button>
+              </div>
+            </div>
+          )}
+
+          <Link
+            href={`/o/${budget.public_token}`}
+            target="_blank"
+            className="block w-full py-3 border-2 border-gray-200 text-gray-600 rounded-lg font-semibold text-center hover:border-gray-300 transition"
+          >
+            Visualizar como cliente
+          </Link>
+        </div>
+      </div>
+    </div>
+  );
+}
