@@ -41,6 +41,31 @@ export default function ClientesPage() {
 
   useEffect(() => { loadClients(); }, []);
 
+  function formatPhone(value: string): string {
+    const nums = value.replace(/\D/g, "").slice(0, 11);
+    if (nums.length <= 2) return nums;
+    if (nums.length <= 7) return `(${nums.slice(0, 2)}) ${nums.slice(2)}`;
+    return `(${nums.slice(0, 2)}) ${nums.slice(2, 7)}-${nums.slice(7)}`;
+  }
+
+  function formatDocument(value: string): string {
+    const nums = value.replace(/\D/g, "");
+    const isCpf = nums.length <= 11;
+    if (isCpf) {
+      const c = nums.slice(0, 11);
+      if (c.length <= 3) return c;
+      if (c.length <= 6) return `${c.slice(0, 3)}.${c.slice(3)}`;
+      if (c.length <= 9) return `${c.slice(0, 3)}.${c.slice(3, 6)}.${c.slice(6)}`;
+      return `${c.slice(0, 3)}.${c.slice(3, 6)}.${c.slice(6, 9)}-${c.slice(9)}`;
+    }
+    const c = nums.slice(0, 14);
+    if (c.length <= 2) return c;
+    if (c.length <= 5) return `${c.slice(0, 2)}.${c.slice(2)}`;
+    if (c.length <= 8) return `${c.slice(0, 2)}.${c.slice(2, 5)}.${c.slice(5)}`;
+    if (c.length <= 12) return `${c.slice(0, 2)}.${c.slice(2, 5)}.${c.slice(5, 8)}/${c.slice(8)}`;
+    return `${c.slice(0, 2)}.${c.slice(2, 5)}.${c.slice(5, 8)}/${c.slice(8, 12)}-${c.slice(12)}`;
+  }
+
   function openCreateModal() {
     setEditingId(null);
     setForm(emptyForm);
@@ -196,14 +221,16 @@ export default function ClientesPage() {
                 type="text"
                 placeholder="CPF/CNPJ"
                 value={form.document}
-                onChange={(e) => setForm({ ...form, document: e.target.value })}
+                onChange={(e) => setForm({ ...form, document: formatDocument(e.target.value) })}
+                maxLength={18}
                 className="w-full px-4 py-2.5 border border-gray-200 rounded-lg text-sm focus:border-blue-600 focus:outline-none"
               />
               <input
                 type="text"
                 placeholder="Telefone"
                 value={form.phone}
-                onChange={(e) => setForm({ ...form, phone: e.target.value })}
+                onChange={(e) => setForm({ ...form, phone: formatPhone(e.target.value) })}
+                maxLength={15}
                 className="w-full px-4 py-2.5 border border-gray-200 rounded-lg text-sm focus:border-blue-600 focus:outline-none"
               />
               <input
