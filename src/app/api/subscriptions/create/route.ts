@@ -9,7 +9,6 @@ export async function POST(request: Request) {
 
     const { plan_id } = await request.json();
 
-    // Buscar plano
     const { data: plan } = await supabase
       .from("plans")
       .select("*")
@@ -18,7 +17,6 @@ export async function POST(request: Request) {
 
     if (!plan) return NextResponse.json({ error: "Plano nao encontrado" }, { status: 404 });
 
-    // Buscar empresa do usuario
     const { data: company } = await supabase
       .from("companies")
       .select("id")
@@ -27,7 +25,19 @@ export async function POST(request: Request) {
 
     if (!company) return NextResponse.json({ error: "Empresa nao encontrada" }, { status: 400 });
 
-    // Criar preferencia de pagamento no Mercado Pago via API HTTP
+    if (process.env.MERCADOPAGO_SANDBOX_BYPASS === "true") {
+      await supabase.from("subscriptions").delete().eq("company_id", company.id);
+      const { error: subError } = await supabase.from("subscriptions").insert({
+        company_id: company.id,
+        plan_id: plan.id,
+        status: "active",
+        mercadopago_preapproval_id: `sandbox_${Date.now()}`,
+        current_period_start: new Date().toISOString(),
+      });
+      if (subError) throw subError;
+      return NextResponse.json({ sandbox_bypass: true, success: true });
+    }
+
     const response = await fetch("https://api.mercadopago.com/preapproval", {
       method: "POST",
       headers: {
@@ -54,7 +64,6 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: preapproval.message || "Erro no Mercado Pago" }, { status: 400 });
     }
 
-    // Salvar subscription no banco
     const { error: subError } = await supabase
       .from("subscriptions")
       .insert({

@@ -150,7 +150,18 @@ export default function PlanosPage() {
                   Plano atual
                 </button>
               ) : isFree ? (
-                <button className="w-full py-3 bg-gray-100 text-gray-600 rounded-lg font-semibold text-sm hover:bg-gray-200 transition">
+                <button
+                  onClick={async () => {
+                    const res = await fetch("/api/subscriptions/cancel", { method: "POST" });
+                    const data = await res.json();
+                    if (data.success || data.sandbox_bypass) {
+                      window.location.reload();
+                    } else {
+                      alert("Erro ao cancelar: " + (data.error || "Tente novamente"));
+                    }
+                  }}
+                  className="w-full py-3 bg-gray-100 text-gray-600 rounded-lg font-semibold text-sm hover:bg-gray-200 transition"
+                >
                   Mudar para Gratuito
                 </button>
               ) : isSelected ? (
@@ -162,7 +173,9 @@ export default function PlanosPage() {
                       body: JSON.stringify({ plan_id: plan.id }),
                     });
                     const data = await res.json();
-                    if (data.init_point || data.sandbox_init_point) {
+                    if (data.sandbox_bypass) {
+                      window.location.reload();
+                    } else if (data.init_point || data.sandbox_init_point) {
                       window.location.href = data.sandbox_init_point || data.init_point;
                     } else {
                       alert("Erro: " + (data.error || "Tente novamente"));
