@@ -62,7 +62,7 @@ export default function PlanosPage() {
             </p>
             <p className="text-blue-100 text-sm mt-1">
               {subscription
-                ? `R$ ${plans.find((p) => p.id === subscription.plan_id)?.price?.toFixed(2)},00/mes — status: ${subscription.status}`
+                ? `R$ ${(subscription ? plans.find((p) => p.id === subscription.plan_id)?.price : 0)?.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}/mes — status: ${subscription.status}`
                 : "Ate 15 orcamentos/mes"}
             </p>
           </div>
