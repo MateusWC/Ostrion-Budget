@@ -280,6 +280,17 @@ export default function ViewOrcamentoPage() {
             />
           )}
 
+          {budget.status === "sent" && budget.public_token && (
+            <a
+              href={`https://wa.me/?text=${encodeURIComponent(`Confira meu orcamento: ${window.location.origin}/o/${budget.public_token}`)}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="block w-full py-3 bg-green-500 text-white rounded-lg font-semibold text-center hover:bg-green-600 transition"
+            >
+              Enviar via WhatsApp
+            </a>
+          )}
+
           {budget.status === "sent" && (
             <div className="bg-blue-50 rounded-xl p-3 sm:p-4 text-sm">
               <p className="font-semibold text-blue-800 mb-2">Link publico</p>
