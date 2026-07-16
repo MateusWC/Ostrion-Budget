@@ -56,17 +56,19 @@ export default function AuthPage() {
 
         if (authError) throw authError;
 
-        // Criar empresa automaticamente para o novo usuario
+        // Criar empresa via API server-side (bypass RLS)
         if (authData.user) {
-          const { error: companyError } = await supabase
-            .from("companies")
-            .insert({
-              owner_id: authData.user.id,
-              name: formData.name ? `Empresa de ${formData.name}` : "Minha Empresa",
-            });
-
-          if (companyError) {
-            console.error("Erro ao criar empresa:", companyError);
+          const res = await fetch("/api/auth/register", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              user_id: authData.user.id,
+              full_name: formData.name,
+            }),
+          });
+          const companyData = await res.json();
+          if (companyData.error) {
+            console.error("Erro ao criar empresa:", companyData.error);
           }
         }
 
