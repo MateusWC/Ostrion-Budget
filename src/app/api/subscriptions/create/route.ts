@@ -1,9 +1,11 @@
 import { NextResponse } from "next/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
 export async function POST(request: Request) {
   try {
     const supabase = await createClient();
+    const admin = createAdminClient();
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
@@ -26,8 +28,8 @@ export async function POST(request: Request) {
     if (!company) return NextResponse.json({ error: "Empresa nao encontrada" }, { status: 400 });
 
     if (process.env.MERCADOPAGO_SANDBOX_BYPASS === "true") {
-      await supabase.from("subscriptions").delete().eq("company_id", company.id);
-      const { error: subError } = await supabase.from("subscriptions").insert({
+      await admin.from("subscriptions").delete().eq("company_id", company.id);
+      const { error: subError } = await admin.from("subscriptions").insert({
         company_id: company.id,
         plan_id: plan.id,
         status: "active",
@@ -64,7 +66,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: preapproval.message || "Erro no Mercado Pago" }, { status: 400 });
     }
 
-    const { error: subError } = await supabase
+    const { error: subError } = await admin
       .from("subscriptions")
       .insert({
         company_id: company.id,

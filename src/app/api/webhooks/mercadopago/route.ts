@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 
 export async function POST(request: Request) {
   try {
@@ -11,7 +11,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Invalid payload" }, { status: 400 });
     }
 
-    const supabase = await createClient();
+    const admin = createAdminClient();
 
     if (topic === "subscription_preapproval" || topic === "preapproval") {
       // Buscar detalhes da notificacao no Mercado Pago
@@ -40,7 +40,7 @@ export async function POST(request: Request) {
 
       const newStatus = statusMap[preapproval.status] || "pending";
 
-      const { error } = await supabase
+      const { error } = await admin
         .from("subscriptions")
         .update({
           status: newStatus,
@@ -73,14 +73,14 @@ export async function POST(request: Request) {
       if (mpResponse.ok) {
         const payment = await mpResponse.json();
 
-        const { data: subscription } = await supabase
+        const { data: subscription } = await admin
           .from("subscriptions")
           .select("id, company_id")
           .eq("mercadopago_preapproval_id", payment.order?.id || payment.metadata?.preapproval_id)
           .maybeSingle();
 
         if (subscription) {
-          await supabase.from("payments").insert({
+          await admin.from("payments").insert({
             subscription_id: subscription.id,
             company_id: subscription.company_id,
             mercadopago_payment_id: payment.id?.toString(),

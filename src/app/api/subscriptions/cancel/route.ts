@@ -1,9 +1,11 @@
 import { NextResponse } from "next/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
 export async function POST() {
   try {
     const supabase = await createClient();
+    const admin = createAdminClient();
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
@@ -23,7 +25,7 @@ export async function POST() {
       .maybeSingle();
 
     if (process.env.MERCADOPAGO_SANDBOX_BYPASS === "true") {
-      await supabase.from("subscriptions").delete().eq("company_id", company.id);
+      await admin.from("subscriptions").delete().eq("company_id", company.id);
       return NextResponse.json({ sandbox_bypass: true, success: true });
     }
 
@@ -38,7 +40,7 @@ export async function POST() {
       });
     }
 
-    await supabase
+    await admin
       .from("subscriptions")
       .update({ status: "cancelled", updated_at: new Date().toISOString() })
       .eq("company_id", company.id)
