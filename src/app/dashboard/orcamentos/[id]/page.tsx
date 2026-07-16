@@ -254,12 +254,20 @@ export default function ViewOrcamentoPage() {
           )}
 
           {budget.status === "sent" && (
-            <button
-              onClick={() => updateStatus("accepted")}
-              className="w-full py-3 bg-green-600 text-white rounded-lg font-semibold hover:bg-green-700 transition"
-            >
-              Marcar como Aceito
-            </button>
+            <>
+              <button
+                onClick={() => updateStatus("accepted")}
+                className="w-full py-3 bg-green-600 text-white rounded-lg font-semibold hover:bg-green-700 transition"
+              >
+                Marcar como Aceito
+              </button>
+              <button
+                onClick={() => updateStatus("rejected")}
+                className="w-full py-3 bg-red-100 text-red-700 rounded-lg font-semibold hover:bg-red-200 transition"
+              >
+                Rejeitar Orcamento
+              </button>
+            </>
           )}
 
           {company && (
