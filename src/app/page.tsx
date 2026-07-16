@@ -20,7 +20,7 @@ export default function Home() {
               Contato
             </a>
             <a href="/auth" className="px-6 py-2 bg-gradient-to-r from-blue-600 to-purple-600 text-white rounded-lg hover:shadow-lg transition">
-              Começar Grátis
+              Login
             </a>
           </div>
         </nav>
@@ -43,7 +43,7 @@ export default function Home() {
           </p>
           <div className="flex flex-col sm:flex-row gap-4 justify-center">
             <a href="/auth" className="px-8 py-4 bg-gradient-to-r from-blue-600 to-purple-600 text-white rounded-lg text-lg font-semibold hover:shadow-xl transition text-center">
-              Experimentar Grátis por 14 dias
+              Login
             </a>
             <a href="/demo" className="px-8 py-4 bg-white text-gray-800 rounded-lg text-lg font-semibold border-2 border-gray-200 hover:border-blue-600 transition text-center">
               Ver Demonstração
@@ -187,7 +187,7 @@ export default function Home() {
               </li>
             </ul>
             <a href="/auth" className="block w-full py-3 bg-gray-100 text-gray-800 rounded-lg font-semibold hover:bg-gray-200 transition text-center">
-              Começar Grátis
+              Login
             </a>
           </div>
 
@@ -284,7 +284,7 @@ export default function Home() {
             Junte-se a centenas de empresários que já estão criando orçamentos profissionais com Ostrion.
           </p>
           <a href="/auth" className="inline-block px-8 py-4 bg-white text-blue-600 rounded-lg text-lg font-semibold hover:shadow-2xl transition">
-            Começar Grátis por 14 Dias
+            Acessar Plataforma
           </a>
           <p className="mt-4 text-sm opacity-75">Não precisa cartão de crédito • Cancele quando quiser</p>
         </div>
