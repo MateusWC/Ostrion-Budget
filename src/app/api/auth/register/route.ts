@@ -28,15 +28,6 @@ export async function POST(request: Request) {
       { auth: { autoRefreshToken: false, persistSession: false } }
     );
 
-    // Verificar se usuario existe de fato no auth
-    const { data: userCheck, error: userError } = await adminClient.auth.admin.getUserById(user_id);
-    if (userError || !userCheck?.user) {
-      return NextResponse.json(
-        { error: "Usuario nao encontrado. Verifique se o cadastro foi concluido corretamente." },
-        { status: 404 }
-      );
-    }
-
     // Verificar se ja tem empresa
     const { data: existing } = await adminClient
       .from("companies")
@@ -48,22 +39,36 @@ export async function POST(request: Request) {
       return NextResponse.json({ id: existing.id, created: false });
     }
 
-    // Criar empresa
-    const { data, error } = await adminClient
-      .from("companies")
-      .insert({
-        owner_id: user_id,
-        name: full_name ? `Empresa de ${full_name}` : "Minha Empresa",
-      })
-      .select()
-      .single();
+    // Criar empresa (com retry em caso de atraso de replicacao do auth.users)
+    const companyName = full_name ? `Empresa de ${full_name}` : "Minha Empresa";
+    let lastError: { code?: string; message: string } | null = null;
 
-    if (error) {
-      console.error("Erro ao criar empresa:", error);
-      return NextResponse.json({ error: friendlyError(error) }, { status: 500 });
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const { data, error } = await adminClient
+        .from("companies")
+        .insert({ owner_id: user_id, name: companyName })
+        .select()
+        .single();
+
+      if (!error) {
+        return NextResponse.json({ id: data.id, created: true });
+      }
+
+      lastError = error;
+
+      // Se for foreign key violation, o auth.users pode ainda nao ter propagado - tenta de novo
+      if (error.code === "23503" && attempt < 2) {
+        await new Promise((resolve) => setTimeout(resolve, 500 * (attempt + 1)));
+        continue;
+      }
+      break;
     }
 
-    return NextResponse.json({ id: data.id, created: true });
+    console.error("Erro ao criar empresa:", lastError);
+    return NextResponse.json(
+      { error: lastError ? friendlyError(lastError) : "Erro desconhecido." },
+      { status: 500 }
+    );
   } catch (err: unknown) {
     console.error("Erro no registro:", err);
     return NextResponse.json(
