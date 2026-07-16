@@ -11,6 +11,7 @@ export default function AuthPage() {
   const [isLogin, setIsLogin] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
   const [formData, setFormData] = useState({
     name: "",
     email: "",
@@ -18,9 +19,20 @@ export default function AuthPage() {
     confirmPassword: ""
   });
 
+  const clearFields = () => {
+    setFormData({ name: "", email: "", password: "", confirmPassword: "" });
+  };
+
+  const toggleMode = () => {
+    setIsLogin(!isLogin);
+    setError("");
+    setSuccess("");
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
+    setSuccess("");
     setLoading(true);
 
     try {
@@ -33,7 +45,6 @@ export default function AuthPage() {
 
         if (error) throw error;
 
-        // Redirecionar para dashboard
         router.push("/dashboard");
       } else {
         // Cadastro
@@ -43,14 +54,17 @@ export default function AuthPage() {
           return;
         }
 
-        // Criar usuario no Supabase Auth (com metadata para o trigger de profile)
+        if (formData.password.length < 6) {
+          setError("A senha deve ter no minimo 6 caracteres");
+          setLoading(false);
+          return;
+        }
+
         const { data: authData, error: authError } = await supabase.auth.signUp({
           email: formData.email,
           password: formData.password,
           options: {
-            data: {
-              full_name: formData.name,
-            },
+            data: { full_name: formData.name },
           },
         });
 
@@ -58,21 +72,18 @@ export default function AuthPage() {
 
         // Criar empresa via API server-side (bypass RLS)
         if (authData.user) {
-          const res = await fetch("/api/auth/register", {
+          fetch("/api/auth/register", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
               user_id: authData.user.id,
               full_name: formData.name,
             }),
-          });
-          const companyData = await res.json();
-          if (companyData.error) {
-            console.error("Erro ao criar empresa:", companyData.error);
-          }
+          }).catch(() => {});
         }
 
-        router.push("/dashboard");
+        clearFields();
+        setSuccess("Conta criada! Verifique seu email para confirmar o cadastro.");
       }
     } catch (err: any) {
       // Traduzir erros comuns para português
@@ -162,10 +173,20 @@ export default function AuthPage() {
 
         {/* Card de Autenticação */}
         <div className="bg-white rounded-2xl shadow-xl p-8">
-          {/* Mensagem de Erro */}
+          {/* Mensagem de erro */}
           {error && (
             <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg">
               <p className="text-sm text-red-600">{error}</p>
+            </div>
+          )}
+
+          {/* Mensagem de sucesso */}
+          {success && (
+            <div className="mb-4 p-4 bg-green-50 border border-green-200 rounded-lg text-center">
+              <svg className="w-8 h-8 text-green-500 mx-auto mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+              <p className="text-sm text-green-700 font-medium">{success}</p>
             </div>
           )}
 
@@ -307,7 +328,7 @@ export default function AuthPage() {
               {isLogin ? "Não tem uma conta?" : "Já tem uma conta?"}{" "}
               <button
                 type="button"
-                onClick={() => setIsLogin(!isLogin)}
+                onClick={toggleMode}
                 className="text-blue-600 hover:text-blue-700 font-semibold"
               >
                 {isLogin ? "Criar conta" : "Entrar"}
