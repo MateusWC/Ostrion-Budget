@@ -37,9 +37,14 @@ interface BudgetPDFProps {
   budget: Budget;
   items: BudgetItem[];
   company: Company;
+  isFreePlan?: boolean;
 }
 
-function BudgetPDFDocument({ budget, items, company }: BudgetPDFProps) {
+export async function generateBudgetPDFBlob({ budget, items, company, isFreePlan }: BudgetPDFProps) {
+  return await pdf(<BudgetPDFDocument budget={budget} items={items} company={company} isFreePlan={isFreePlan} />).toBlob();
+}
+
+export function BudgetPDFDocument({ budget, items, company, isFreePlan }: BudgetPDFProps) {
   return (
     <Document>
       <Page size="A4" style={styles.page}>
@@ -103,18 +108,35 @@ function BudgetPDFDocument({ budget, items, company }: BudgetPDFProps) {
         </View>
 
         <Text style={styles.footer}>Orcamento gerado via Ostrion — Sistema de Orcamentos Inteligente</Text>
+
+        {isFreePlan && (
+          <Text
+            style={{
+              position: "absolute",
+              top: "45%",
+              left: "15%",
+              fontSize: 48,
+              color: "#d1d5db",
+              opacity: 0.25,
+              transform: "rotate(-30deg)",
+              fontWeight: 700,
+            }}
+          >
+            Ostrion
+          </Text>
+        )}
       </Page>
     </Document>
   );
 }
 
-export default function BudgetPDFDownload({ budget, items, company, label, className }: BudgetPDFProps & { label?: string; className?: string }) {
+export default function BudgetPDFDownload({ budget, items, company, isFreePlan, label, className }: BudgetPDFProps & { label?: string; className?: string }) {
   const [generating, setGenerating] = useState(false);
 
   async function handleDownload() {
     setGenerating(true);
     try {
-      const blob = await pdf(<BudgetPDFDocument budget={budget} items={items} company={company} />).toBlob();
+      const blob = await pdf(<BudgetPDFDocument budget={budget} items={items} company={company} isFreePlan={isFreePlan} />).toBlob();
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;

@@ -4,6 +4,7 @@ import { useState, useEffect, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { supabase } from "@/lib/supabase";
+import { getCurrentPlan, getMonthlyBudgetCount } from "@/lib/plans";
 import type { Client } from "@/types";
 
 interface FormItem {
@@ -44,6 +45,8 @@ function NovoOrcamentoContent() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [companyId, setCompanyId] = useState("");
+  const [isFreePlan, setIsFreePlan] = useState(false);
+  const [monthlyCount, setMonthlyCount] = useState(0);
 
   useEffect(() => {
     async function load() {
@@ -59,13 +62,23 @@ function NovoOrcamentoContent() {
       if (!company) { setLoading(false); return; }
       setCompanyId(company.id);
 
-      const { data: clientData } = await supabase
-        .from("clients")
-        .select("*")
-        .eq("company_id", company.id)
-        .order("name");
+      const [clientData, plan, count] = await Promise.all([
+        supabase
+          .from("clients")
+          .select("*")
+          .eq("company_id", company.id)
+          .order("name"),
+        getCurrentPlan(company.id),
+        getMonthlyBudgetCount(company.id),
+      ]);
 
-      setClients(clientData || []);
+      setClients(clientData.data || []);
+      setMonthlyCount(count);
+
+      if (plan.isFree) {
+        setIsFreePlan(true);
+        setClientMode("manual");
+      }
 
       // Modo edicao: carregar orcamento existente
       if (editId) {
@@ -169,6 +182,11 @@ function NovoOrcamentoContent() {
 
   async function handleSave(status: "draft" | "sent") {
     setError("");
+
+    if (isFreePlan && monthlyCount >= 15 && !editId) {
+      setError(`Limite de 15 orcamentos/mes atingido. Faca upgrade para criar mais.`);
+      return;
+    }
 
     const clientName = clientMode === "manual" ? manualClient.name : selectedClient?.name;
     const clientDoc = clientMode === "manual" ? (manualClient.document || null) : (selectedClient?.document || null);
@@ -288,8 +306,10 @@ function NovoOrcamentoContent() {
               <div className="flex bg-gray-100 rounded-lg p-0.5 text-xs">
                 <button
                   type="button"
-                  onClick={() => setClientMode("select")}
-                  className={`px-3 py-1.5 rounded-md font-medium transition ${clientMode === "select" ? "bg-white shadow text-gray-800" : "text-gray-500"}`}
+                  onClick={() => { if (!isFreePlan) setClientMode("select"); }}
+                  disabled={isFreePlan}
+                  className={`px-3 py-1.5 rounded-md font-medium transition ${isFreePlan ? "text-gray-400 cursor-not-allowed" : clientMode === "select" ? "bg-white shadow text-gray-800" : "text-gray-500"}`}
+                  title={isFreePlan ? "Disponivel nos planos pagos" : "Cliente salvo"}
                 >
                   Salvo
                 </button>
@@ -503,6 +523,21 @@ function NovoOrcamentoContent() {
               </div>
             </div>
           </div>
+
+          {isFreePlan && (
+            <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 text-sm">
+              <p className="font-semibold text-amber-800 mb-1">Plano Gratuito</p>
+              <p className="text-amber-700">
+                {monthlyCount}/15 orcamentos este mes
+              </p>
+              <Link
+                href="/dashboard/planos"
+                className="inline-block mt-2 text-amber-700 font-medium underline hover:text-amber-900"
+              >
+                Fazer upgrade
+              </Link>
+            </div>
+          )}
 
           <button
             type="button"
