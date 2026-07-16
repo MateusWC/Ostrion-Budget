@@ -71,19 +71,32 @@ export default function AuthPage() {
         if (authError) throw authError;
 
         // Criar empresa via API server-side (bypass RLS)
+        let companyWarning = "";
         if (authData.user) {
-          fetch("/api/auth/register", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              user_id: authData.user.id,
-              full_name: formData.name,
-            }),
-          }).catch(() => {});
+          try {
+            const res = await fetch("/api/auth/register", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                user_id: authData.user.id,
+                full_name: formData.name,
+              }),
+            });
+            const companyData = await res.json();
+            if (!res.ok || companyData.error) {
+              companyWarning = companyData.error || "Nao foi possivel configurar sua empresa automaticamente.";
+            }
+          } catch {
+            companyWarning = "Nao foi possivel configurar sua empresa automaticamente. Entre em contato com o suporte se o problema persistir.";
+          }
         }
 
         clearFields();
-        setSuccess("Conta criada! Verifique seu email para confirmar o cadastro.");
+        setSuccess(
+          companyWarning
+            ? `Conta criada! Verifique seu email para confirmar o cadastro. Aviso: ${companyWarning}`
+            : "Conta criada! Verifique seu email para confirmar o cadastro."
+        );
       }
     } catch (err: any) {
       // Traduzir erros comuns para português
