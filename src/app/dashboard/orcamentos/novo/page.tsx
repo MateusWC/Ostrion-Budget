@@ -34,10 +34,12 @@ function NovoOrcamentoContent() {
   const editId = searchParams.get("edit");
 
   const [clients, setClients] = useState<Client[]>([]);
+  const [clientMode, setClientMode] = useState<"select" | "manual">("select");
   const [clientId, setClientId] = useState("");
+  const [manualClient, setManualClient] = useState({ name: "", document: "", phone: "" });
   const [items, setItems] = useState<FormItem[]>([{ ...initialItem }]);
   const [validUntil, setValidUntil] = useState("");
-  const [paymentTerms, setPaymentTerms] = useState("");
+  const [paymentTerms, setPaymentTerms] = useState("A Combinar");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -74,9 +76,19 @@ function NovoOrcamentoContent() {
           .single();
 
         if (budget) {
-          setClientId(budget.client_id || "");
+          if (budget.client_id) {
+            setClientMode("select");
+            setClientId(budget.client_id);
+          } else {
+            setClientMode("manual");
+            setManualClient({
+              name: budget.client_name || "",
+              document: budget.client_document || "",
+              phone: budget.client_phone || "",
+            });
+          }
           setValidUntil(budget.valid_until || "");
-          setPaymentTerms(budget.payment_terms || "");
+          setPaymentTerms(budget.payment_terms || "A Combinar");
 
           const { data: budgetItems } = await supabase
             .from("budget_items")
@@ -121,13 +133,58 @@ function NovoOrcamentoContent() {
 
   const selectedClient = clients.find((c) => c.id === clientId);
 
+  function formatPhone(value: string): string {
+    const nums = value.replace(/\D/g, "").slice(0, 11);
+    if (nums.length <= 2) return nums;
+    if (nums.length <= 7) return `(${nums.slice(0, 2)}) ${nums.slice(2)}`;
+    return `(${nums.slice(0, 2)}) ${nums.slice(2, 7)}-${nums.slice(7)}`;
+  }
+
+  function formatDocument(value: string): string {
+    const nums = value.replace(/\D/g, "");
+    const isCpf = nums.length <= 11;
+    if (isCpf) {
+      const c = nums.slice(0, 11);
+      if (c.length <= 3) return c;
+      if (c.length <= 6) return `${c.slice(0, 3)}.${c.slice(3)}`;
+      if (c.length <= 9) return `${c.slice(0, 3)}.${c.slice(3, 6)}.${c.slice(6)}`;
+      return `${c.slice(0, 3)}.${c.slice(3, 6)}.${c.slice(6, 9)}-${c.slice(9)}`;
+    }
+    const c = nums.slice(0, 14);
+    if (c.length <= 2) return c;
+    if (c.length <= 5) return `${c.slice(0, 2)}.${c.slice(2)}`;
+    if (c.length <= 8) return `${c.slice(0, 2)}.${c.slice(2, 5)}.${c.slice(5)}`;
+    if (c.length <= 12) return `${c.slice(0, 2)}.${c.slice(2, 5)}.${c.slice(5, 8)}/${c.slice(8)}`;
+    return `${c.slice(0, 2)}.${c.slice(2, 5)}.${c.slice(5, 8)}/${c.slice(8, 12)}-${c.slice(12)}`;
+  }
+
+  function validateDocument(doc: string): string | null {
+    const nums = doc.replace(/\D/g, "");
+    if (!nums) return null;
+    if (nums.length !== 11 && nums.length !== 14) {
+      return "CPF deve ter 11 digitos e CNPJ 14 digitos.";
+    }
+    return null;
+  }
+
   async function handleSave(status: "draft" | "sent") {
     setError("");
 
-    if (!clientId) {
-      setError("Selecione um cliente.");
+    const clientName = clientMode === "manual" ? manualClient.name : selectedClient?.name;
+    const clientDoc = clientMode === "manual" ? (manualClient.document || null) : (selectedClient?.document || null);
+    const clientPhone = clientMode === "manual" ? (manualClient.phone || null) : (selectedClient?.phone || null);
+
+    if (!clientName?.trim()) {
+      setError("Informe o nome do cliente.");
       return;
     }
+
+    const docError = validateDocument(clientMode === "manual" ? manualClient.document : (selectedClient?.document || ""));
+    if (docError) {
+      setError(docError);
+      return;
+    }
+
     if (items.some((i) => !i.description.trim())) {
       setError("Preencha a descricao de todos os itens.");
       return;
@@ -138,14 +195,14 @@ function NovoOrcamentoContent() {
     try {
       const budgetPayload: Record<string, unknown> = {
         company_id: companyId,
-        client_id: clientId,
-        client_name: selectedClient?.name || "",
-        client_document: selectedClient?.document || null,
-        client_phone: selectedClient?.phone || null,
+        client_id: clientMode === "manual" ? null : clientId,
+        client_name: clientName || "",
+        client_document: clientDoc || null,
+        client_phone: clientPhone || null,
         status,
         total,
         valid_until: validUntil || null,
-        payment_terms: paymentTerms || null,
+        payment_terms: paymentTerms || "A Combinar",
       };
 
       if (status === "sent") {
@@ -228,32 +285,88 @@ function NovoOrcamentoContent() {
           <div className="bg-white rounded-xl shadow-md p-4 sm:p-6">
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-lg font-bold text-gray-800">Cliente</h2>
-              {clients.length === 0 && (
-                <Link href="/dashboard/clientes" className="text-sm text-blue-600 hover:underline">
-                  Cadastrar cliente
-                </Link>
-              )}
+              <div className="flex bg-gray-100 rounded-lg p-0.5 text-xs">
+                <button
+                  type="button"
+                  onClick={() => setClientMode("select")}
+                  className={`px-3 py-1.5 rounded-md font-medium transition ${clientMode === "select" ? "bg-white shadow text-gray-800" : "text-gray-500"}`}
+                >
+                  Salvo
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setClientMode("manual")}
+                  className={`px-3 py-1.5 rounded-md font-medium transition ${clientMode === "manual" ? "bg-white shadow text-gray-800" : "text-gray-500"}`}
+                >
+                  Manual
+                </button>
+              </div>
             </div>
-            <div>
-              <label className="block text-sm font-semibold text-gray-700 mb-2">Selecione o cliente</label>
-              <select
-                value={clientId}
-                onChange={(e) => setClientId(e.target.value)}
-                className="w-full px-4 py-3 border-2 border-gray-200 rounded-lg focus:border-blue-600 focus:outline-none transition"
-              >
-                <option value="">Selecione um cliente...</option>
-                {clients.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name} {c.document ? `- ${c.document}` : ""}
-                  </option>
-                ))}
-              </select>
-            </div>
-            {selectedClient && (
-              <div className="mt-3 p-3 bg-blue-50 rounded-lg text-sm text-gray-600">
-                {selectedClient.document && <p><strong>Documento:</strong> {selectedClient.document}</p>}
-                {selectedClient.phone && <p><strong>Telefone:</strong> {selectedClient.phone}</p>}
-                {selectedClient.email && <p><strong>Email:</strong> {selectedClient.email}</p>}
+
+            {clientMode === "select" ? (
+              <>
+                <div>
+                  <label className="block text-sm font-semibold text-gray-700 mb-2">Selecione o cliente</label>
+                  <select
+                    value={clientId}
+                    onChange={(e) => setClientId(e.target.value)}
+                    className="w-full px-4 py-3 border-2 border-gray-200 rounded-lg focus:border-blue-600 focus:outline-none transition"
+                  >
+                    <option value="">Selecione um cliente...</option>
+                    {clients.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name} {c.document ? `- ${c.document}` : ""}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                {selectedClient && (
+                  <div className="mt-3 p-3 bg-blue-50 rounded-lg text-sm text-gray-600">
+                    {selectedClient.document && <p><strong>Documento:</strong> {selectedClient.document}</p>}
+                    {selectedClient.phone && <p><strong>Telefone:</strong> {selectedClient.phone}</p>}
+                    {selectedClient.email && <p><strong>Email:</strong> {selectedClient.email}</p>}
+                  </div>
+                )}
+                {clients.length === 0 && (
+                  <Link href="/dashboard/clientes" className="inline-block mt-2 text-sm text-blue-600 hover:underline">
+                    Cadastrar cliente
+                  </Link>
+                )}
+              </>
+            ) : (
+              <div className="space-y-3">
+                <div>
+                  <label className="block text-sm font-semibold text-gray-700 mb-2">Nome do cliente</label>
+                  <input
+                    type="text"
+                    placeholder="Nome do cliente"
+                    value={manualClient.name}
+                    onChange={(e) => setManualClient({ ...manualClient, name: e.target.value })}
+                    className="w-full px-4 py-3 border-2 border-gray-200 rounded-lg focus:border-blue-600 focus:outline-none transition"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-semibold text-gray-700 mb-2">CPF/CNPJ (opcional)</label>
+                  <input
+                    type="text"
+                    placeholder="000.000.000-00 ou 00.000.000/0000-00"
+                    value={manualClient.document}
+                    onChange={(e) => setManualClient({ ...manualClient, document: formatDocument(e.target.value) })}
+                    maxLength={18}
+                    className="w-full px-4 py-3 border-2 border-gray-200 rounded-lg focus:border-blue-600 focus:outline-none transition"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-semibold text-gray-700 mb-2">Telefone (opcional)</label>
+                  <input
+                    type="text"
+                    placeholder="(11) 98765-4321"
+                    value={manualClient.phone}
+                    onChange={(e) => setManualClient({ ...manualClient, phone: formatPhone(e.target.value) })}
+                    maxLength={15}
+                    className="w-full px-4 py-3 border-2 border-gray-200 rounded-lg focus:border-blue-600 focus:outline-none transition"
+                  />
+                </div>
               </div>
             )}
           </div>
@@ -373,7 +486,9 @@ function NovoOrcamentoContent() {
               <div className="flex justify-between gap-2">
                 <span className="text-gray-500 shrink-0">Cliente</span>
                 <span className="font-medium text-gray-700 truncate">
-                  {selectedClient ? selectedClient.name.split(" ")[0] : "--"}
+                  {clientMode === "manual"
+                    ? (manualClient.name || "--")
+                    : (selectedClient ? selectedClient.name.split(" ")[0] : "--")}
                 </span>
               </div>
               <div className="flex justify-between">
