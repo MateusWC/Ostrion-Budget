@@ -24,7 +24,9 @@ export async function POST() {
       .eq("status", "active")
       .maybeSingle();
 
-    if (process.env.MERCADOPAGO_SANDBOX_BYPASS === "true") {
+    const isSandbox = (process.env.MERCADOPAGO_ACCESS_TOKEN || "").startsWith("TEST-") || process.env.MERCADOPAGO_SANDBOX_BYPASS === "true";
+
+    if (isSandbox) {
       await admin.from("subscriptions").delete().eq("company_id", company.id);
       return NextResponse.json({ sandbox_bypass: true, success: true });
     }

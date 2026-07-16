@@ -27,7 +27,9 @@ export async function POST(request: Request) {
 
     if (!company) return NextResponse.json({ error: "Empresa nao encontrada" }, { status: 400 });
 
-    if (process.env.MERCADOPAGO_SANDBOX_BYPASS === "true") {
+    const isSandbox = (process.env.MERCADOPAGO_ACCESS_TOKEN || "").startsWith("TEST-") || process.env.MERCADOPAGO_SANDBOX_BYPASS === "true";
+
+    if (isSandbox) {
       await admin.from("subscriptions").delete().eq("company_id", company.id);
       const { error: subError } = await admin.from("subscriptions").insert({
         company_id: company.id,
