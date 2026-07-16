@@ -104,7 +104,7 @@ export default function AuthPage() {
 
         if (error) throw error;
 
-        router.push("/dashboard");
+        window.location.href = "/dashboard";
       } else {
         // Cadastro
         if (formData.password !== formData.confirmPassword) {
