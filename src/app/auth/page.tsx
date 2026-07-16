@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import OstrionIcon from "@/components/OstrionIcon";
@@ -9,6 +9,7 @@ import { supabase } from "@/lib/supabase";
 export default function AuthPage() {
   const router = useRouter();
   const [isLogin, setIsLogin] = useState(false);
+  const [recoveryMode, setRecoveryMode] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
@@ -18,15 +19,73 @@ export default function AuthPage() {
     password: "",
     confirmPassword: ""
   });
+  const [forgotEmail, setForgotEmail] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+
+  // Detectar fluxo de recuperacao de senha
+  useEffect(() => {
+    const hash = window.location.hash;
+    if (hash && hash.includes("type=recovery")) {
+      setRecoveryMode(true);
+      // Limpar hash da URL sem recarregar
+      window.history.replaceState(null, "", window.location.pathname);
+    }
+  }, []);
 
   const clearFields = () => {
     setFormData({ name: "", email: "", password: "", confirmPassword: "" });
+    setNewPassword("");
   };
 
   const toggleMode = () => {
     setIsLogin(!isLogin);
     setError("");
     setSuccess("");
+  };
+
+  const handleForgotPassword = async () => {
+    const email = forgotEmail || formData.email;
+    if (!email) {
+      setError("Digite seu email para recuperar a senha.");
+      return;
+    }
+    setError("");
+    setSuccess("");
+    setLoading(true);
+    try {
+      const { error } = await supabase.auth.resetPasswordForEmail(email, {
+        redirectTo: `${window.location.origin}/auth`,
+      });
+      if (error) throw error;
+      setForgotEmail("");
+      setSuccess(`Enviamos um link de recuperacao para ${email}. Verifique sua caixa de entrada.`);
+    } catch (err: any) {
+      setError(err.message || "Erro ao enviar email de recuperacao.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleRecoverySubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (newPassword.length < 6) {
+      setError("A senha deve ter no minimo 6 caracteres.");
+      return;
+    }
+    setError("");
+    setLoading(true);
+    try {
+      const { error } = await supabase.auth.updateUser({ password: newPassword });
+      if (error) throw error;
+      clearFields();
+      setRecoveryMode(false);
+      setSuccess("Senha redefinida com sucesso! Agora voce pode entrar.");
+      setIsLogin(true);
+    } catch (err: any) {
+      setError(err.message || "Erro ao redefinir senha.");
+    } finally {
+      setLoading(false);
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -211,6 +270,38 @@ export default function AuthPage() {
             </div>
           )}
 
+          {/* Modo Recuperacao de Senha */}
+          {recoveryMode && !success ? (
+            <form onSubmit={handleRecoverySubmit} className="space-y-5">
+              <div className="text-center mb-2">
+                <h2 className="text-lg font-bold text-gray-800">Redefinir Senha</h2>
+                <p className="text-sm text-gray-500 mt-1">Digite sua nova senha abaixo</p>
+              </div>
+              <div>
+                <label htmlFor="newPassword" className="block text-sm font-semibold text-gray-700 mb-2">
+                  Nova Senha
+                </label>
+                <input
+                  type="password"
+                  id="newPassword"
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  className="w-full px-4 py-3 border-2 border-gray-200 rounded-lg focus:border-blue-600 focus:outline-none transition"
+                  placeholder="Minimo 6 caracteres"
+                  required
+                  minLength={6}
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={loading}
+                className="w-full py-3 bg-gradient-to-r from-blue-600 to-purple-600 text-white rounded-lg font-semibold hover:shadow-lg transition disabled:opacity-50"
+              >
+                {loading ? "Salvando..." : "Salvar nova senha"}
+              </button>
+            </form>
+          ) : (
+            <>
           <form onSubmit={handleSubmit} className="space-y-5">
             {/* Nome (apenas no cadastro) */}
             {!isLogin && (
@@ -289,9 +380,14 @@ export default function AuthPage() {
             {/* Esqueceu a senha (apenas no login) */}
             {isLogin && (
               <div className="text-right">
-                <a href="#" className="text-sm text-blue-600 hover:text-blue-700 font-semibold">
+                <button
+                  type="button"
+                  onClick={handleForgotPassword}
+                  disabled={loading}
+                  className="text-sm text-blue-600 hover:text-blue-700 font-semibold"
+                >
                   Esqueceu a senha?
-                </a>
+                </button>
               </div>
             )}
 
@@ -356,6 +452,8 @@ export default function AuthPage() {
               </button>
             </p>
           </div>
+            </>
+          )}
         </div>
 
         {/* Footer */}
