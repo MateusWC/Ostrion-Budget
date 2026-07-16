@@ -11,6 +11,16 @@ export default function EmpresaPage() {
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
 
+  function formatDocument(value: string): string {
+    const nums = value.replace(/\D/g, "").slice(0, 14);
+    const c = nums;
+    if (c.length <= 2) return c;
+    if (c.length <= 5) return `${c.slice(0, 2)}.${c.slice(2)}`;
+    if (c.length <= 8) return `${c.slice(0, 2)}.${c.slice(2, 5)}.${c.slice(5)}`;
+    if (c.length <= 12) return `${c.slice(0, 2)}.${c.slice(2, 5)}.${c.slice(5, 8)}/${c.slice(8)}`;
+    return `${c.slice(0, 2)}.${c.slice(2, 5)}.${c.slice(5, 8)}/${c.slice(8, 12)}-${c.slice(12)}`;
+  }
+
   useEffect(() => {
     async function load() {
       const { data: { user } } = await supabase.auth.getUser();
@@ -75,7 +85,8 @@ export default function EmpresaPage() {
               <input
                 type="text"
                 value={document}
-                onChange={(e) => setDocument(e.target.value)}
+                onChange={(e) => setDocument(formatDocument(e.target.value))}
+                maxLength={18}
                 className="w-full px-4 py-3 border-2 border-gray-200 rounded-lg focus:border-blue-600 focus:outline-none transition"
               />
             </div>
