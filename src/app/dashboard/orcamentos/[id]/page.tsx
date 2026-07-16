@@ -282,7 +282,19 @@ export default function ViewOrcamentoPage() {
                   value={`${typeof window !== "undefined" ? window.location.origin : ""}/o/${budget.public_token}`}
                   className="w-full min-w-0 px-3 py-2 bg-white border border-blue-200 rounded-lg text-xs text-gray-600"
                 />
-                <button className="px-3 py-2 bg-blue-600 text-white text-xs rounded-lg font-medium hover:bg-blue-700 transition whitespace-nowrap">
+                <button
+                  onClick={() => {
+                    const url = `${window.location.origin}/o/${budget.public_token}`;
+                    navigator.clipboard.writeText(url).then(() => {
+                      const btn = document.activeElement as HTMLButtonElement;
+                      if (btn) {
+                        btn.textContent = "Copiado!";
+                        setTimeout(() => { btn.textContent = "Copiar"; }, 2000);
+                      }
+                    });
+                  }}
+                  className="px-3 py-2 bg-blue-600 text-white text-xs rounded-lg font-medium hover:bg-blue-700 transition whitespace-nowrap"
+                >
                   Copiar
                 </button>
               </div>
