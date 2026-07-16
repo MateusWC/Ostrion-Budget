@@ -12,8 +12,16 @@ export default function EmpresaPage() {
   const [message, setMessage] = useState("");
 
   function formatDocument(value: string): string {
-    const nums = value.replace(/\D/g, "").slice(0, 14);
-    const c = nums;
+    const nums = value.replace(/\D/g, "");
+    const isCpf = nums.length <= 11;
+    if (isCpf) {
+      const c = nums.slice(0, 11);
+      if (c.length <= 3) return c;
+      if (c.length <= 6) return `${c.slice(0, 3)}.${c.slice(3)}`;
+      if (c.length <= 9) return `${c.slice(0, 3)}.${c.slice(3, 6)}.${c.slice(6)}`;
+      return `${c.slice(0, 3)}.${c.slice(3, 6)}.${c.slice(6, 9)}-${c.slice(9)}`;
+    }
+    const c = nums.slice(0, 14);
     if (c.length <= 2) return c;
     if (c.length <= 5) return `${c.slice(0, 2)}.${c.slice(2)}`;
     if (c.length <= 8) return `${c.slice(0, 2)}.${c.slice(2, 5)}.${c.slice(5)}`;
@@ -81,7 +89,7 @@ export default function EmpresaPage() {
             </div>
 
             <div>
-              <label className="block text-sm font-semibold text-gray-700 mb-2">CNPJ</label>
+              <label className="block text-sm font-semibold text-gray-700 mb-2">CPF/CNPJ</label>
               <input
                 type="text"
                 value={document}
