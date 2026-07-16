@@ -70,6 +70,14 @@ export default function AuthPage() {
 
         if (authError) throw authError;
 
+        // Supabase retorna user com identities vazio quando o email JA EXISTE
+        // (comportamento anti-enumeracao). Detectamos isso aqui.
+        if (authData.user && authData.user.identities && authData.user.identities.length === 0) {
+          setError("Este email ja esta cadastrado. Faca login ou use outro email.");
+          setLoading(false);
+          return;
+        }
+
         // Criar empresa via API server-side (bypass RLS)
         let companyWarning = "";
         if (authData.user) {
