@@ -1,8 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect, Suspense } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { mockClients } from "@/lib/mock-data";
+import { supabase } from "@/lib/supabase";
+import type { Client } from "@/types";
 
 interface FormItem {
   description: string;
@@ -13,10 +15,91 @@ interface FormItem {
 const initialItem: FormItem = { description: "", quantity: 1, unit_price: 0 };
 
 export default function NovoOrcamentoPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="text-center py-16">
+          <div className="w-8 h-8 border-4 border-blue-600 border-t-transparent rounded-full animate-spin mx-auto" />
+        </div>
+      }
+    >
+      <NovoOrcamentoContent />
+    </Suspense>
+  );
+}
+
+function NovoOrcamentoContent() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const editId = searchParams.get("edit");
+
+  const [clients, setClients] = useState<Client[]>([]);
   const [clientId, setClientId] = useState("");
   const [items, setItems] = useState<FormItem[]>([{ ...initialItem }]);
   const [validUntil, setValidUntil] = useState("");
   const [paymentTerms, setPaymentTerms] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [companyId, setCompanyId] = useState("");
+
+  useEffect(() => {
+    async function load() {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) { setLoading(false); return; }
+
+      const { data: company } = await supabase
+        .from("companies")
+        .select("id")
+        .eq("owner_id", user.id)
+        .single();
+
+      if (!company) { setLoading(false); return; }
+      setCompanyId(company.id);
+
+      const { data: clientData } = await supabase
+        .from("clients")
+        .select("*")
+        .eq("company_id", company.id)
+        .order("name");
+
+      setClients(clientData || []);
+
+      // Modo edicao: carregar orcamento existente
+      if (editId) {
+        const { data: budget } = await supabase
+          .from("budgets")
+          .select("*")
+          .eq("id", editId)
+          .single();
+
+        if (budget) {
+          setClientId(budget.client_id || "");
+          setValidUntil(budget.valid_until || "");
+          setPaymentTerms(budget.payment_terms || "");
+
+          const { data: budgetItems } = await supabase
+            .from("budget_items")
+            .select("*")
+            .eq("budget_id", editId)
+            .order("order_index");
+
+          if (budgetItems && budgetItems.length > 0) {
+            setItems(
+              budgetItems.map((i) => ({
+                description: i.description,
+                quantity: i.quantity,
+                unit_price: i.unit_price,
+              }))
+            );
+          }
+        }
+      }
+
+      setLoading(false);
+    }
+    load();
+  }, [editId]);
 
   const addItem = () => {
     setItems([...items, { ...initialItem }]);
@@ -36,7 +119,91 @@ export default function NovoOrcamentoPage() {
 
   const total = items.reduce((sum, item) => sum + item.quantity * item.unit_price, 0);
 
-  const selectedClient = mockClients.find((c) => c.id === clientId);
+  const selectedClient = clients.find((c) => c.id === clientId);
+
+  async function handleSave(status: "draft" | "sent") {
+    setError("");
+
+    if (!clientId) {
+      setError("Selecione um cliente.");
+      return;
+    }
+    if (items.some((i) => !i.description.trim())) {
+      setError("Preencha a descricao de todos os itens.");
+      return;
+    }
+
+    setSaving(true);
+
+    try {
+      const budgetPayload: Record<string, unknown> = {
+        company_id: companyId,
+        client_id: clientId,
+        client_name: selectedClient?.name || "",
+        client_document: selectedClient?.document || null,
+        client_phone: selectedClient?.phone || null,
+        status,
+        total,
+        valid_until: validUntil || null,
+        payment_terms: paymentTerms || null,
+      };
+
+      if (status === "sent") {
+        budgetPayload.public_token = crypto.randomUUID();
+      }
+
+      let budgetId = editId;
+
+      if (editId) {
+        const { error: updateError } = await supabase
+          .from("budgets")
+          .update({ ...budgetPayload, updated_at: new Date().toISOString() })
+          .eq("id", editId);
+
+        if (updateError) throw updateError;
+
+        // Substituir itens
+        await supabase.from("budget_items").delete().eq("budget_id", editId);
+      } else {
+        const { data: { user } } = await supabase.auth.getUser();
+        const { data: newBudget, error: insertError } = await supabase
+          .from("budgets")
+          .insert({ ...budgetPayload, created_by: user?.id })
+          .select()
+          .single();
+
+        if (insertError) throw insertError;
+        budgetId = newBudget.id;
+      }
+
+      if (budgetId) {
+        const itemsPayload = items.map((item, index) => ({
+          budget_id: budgetId,
+          description: item.description,
+          quantity: item.quantity,
+          unit_price: item.unit_price,
+          total: item.quantity * item.unit_price,
+          order_index: index,
+        }));
+
+        const { error: itemsError } = await supabase.from("budget_items").insert(itemsPayload);
+        if (itemsError) throw itemsError;
+      }
+
+      router.push(`/dashboard/orcamentos/${budgetId}`);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Erro ao salvar orcamento.");
+      setSaving(false);
+    }
+  }
+
+  if (loading) {
+    return (
+      <div className="text-center py-16">
+        <div className="w-8 h-8 border-4 border-blue-600 border-t-transparent rounded-full animate-spin mx-auto" />
+      </div>
+    );
+  }
 
   return (
     <div>
@@ -44,16 +211,29 @@ export default function NovoOrcamentoPage() {
         <Link href="/dashboard/orcamentos" className="text-sm text-blue-600 hover:underline mb-2 inline-block">
           &larr; Voltar para orcamentos
         </Link>
-        <h1 className="text-2xl font-bold text-gray-800">Novo Orcamento</h1>
+        <h1 className="text-2xl font-bold text-gray-800">{editId ? "Editar Orcamento" : "Novo Orcamento"}</h1>
         <p className="text-gray-500 mt-1">Preencha os dados do orcamento</p>
       </div>
 
+      {error && (
+        <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg">
+          <p className="text-sm text-red-600">{error}</p>
+        </div>
+      )}
+
       <div className="grid lg:grid-cols-3 gap-6">
         {/* Coluna principal */}
-        <div className="lg:col-span-2 space-y-6">
+        <div className="lg:col-span-2 min-w-0 space-y-6">
           {/* Dados do cliente */}
           <div className="bg-white rounded-xl shadow-md p-4 sm:p-6">
-            <h2 className="text-lg font-bold text-gray-800 mb-4">Cliente</h2>
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-lg font-bold text-gray-800">Cliente</h2>
+              {clients.length === 0 && (
+                <Link href="/dashboard/clientes" className="text-sm text-blue-600 hover:underline">
+                  Cadastrar cliente
+                </Link>
+              )}
+            </div>
             <div>
               <label className="block text-sm font-semibold text-gray-700 mb-2">Selecione o cliente</label>
               <select
@@ -62,18 +242,18 @@ export default function NovoOrcamentoPage() {
                 className="w-full px-4 py-3 border-2 border-gray-200 rounded-lg focus:border-blue-600 focus:outline-none transition"
               >
                 <option value="">Selecione um cliente...</option>
-                {mockClients.map((c) => (
+                {clients.map((c) => (
                   <option key={c.id} value={c.id}>
-                    {c.name} - {c.document}
+                    {c.name} {c.document ? `- ${c.document}` : ""}
                   </option>
                 ))}
               </select>
             </div>
             {selectedClient && (
               <div className="mt-3 p-3 bg-blue-50 rounded-lg text-sm text-gray-600">
-                <p><strong>Documento:</strong> {selectedClient.document}</p>
-                <p><strong>Telefone:</strong> {selectedClient.phone}</p>
-                <p><strong>Email:</strong> {selectedClient.email}</p>
+                {selectedClient.document && <p><strong>Documento:</strong> {selectedClient.document}</p>}
+                {selectedClient.phone && <p><strong>Telefone:</strong> {selectedClient.phone}</p>}
+                {selectedClient.email && <p><strong>Email:</strong> {selectedClient.email}</p>}
               </div>
             )}
           </div>
@@ -186,13 +366,13 @@ export default function NovoOrcamentoPage() {
         </div>
 
         {/* Sidebar de acoes */}
-        <div className="space-y-4">
+        <div className="min-w-0 space-y-4">
           <div className="bg-white rounded-xl shadow-md p-4 sm:p-6">
             <h3 className="font-bold text-gray-800 mb-4">Resumo</h3>
             <div className="space-y-3 text-sm">
-              <div className="flex justify-between">
-                <span className="text-gray-500">Cliente</span>
-                <span className="font-medium text-gray-700">
+              <div className="flex justify-between gap-2">
+                <span className="text-gray-500 shrink-0">Cliente</span>
+                <span className="font-medium text-gray-700 truncate">
                   {selectedClient ? selectedClient.name.split(" ")[0] : "--"}
                 </span>
               </div>
@@ -211,16 +391,20 @@ export default function NovoOrcamentoPage() {
 
           <button
             type="button"
-            className="w-full py-3 bg-gradient-to-r from-blue-600 to-purple-600 text-white rounded-lg font-semibold hover:shadow-lg transition"
+            disabled={saving}
+            onClick={() => handleSave("draft")}
+            className="w-full py-3 bg-gradient-to-r from-blue-600 to-purple-600 text-white rounded-lg font-semibold hover:shadow-lg transition disabled:opacity-50"
           >
-            Salvar como Rascunho
+            {saving ? "Salvando..." : "Salvar como Rascunho"}
           </button>
 
           <button
             type="button"
-            className="w-full py-3 bg-green-600 text-white rounded-lg font-semibold hover:bg-green-700 transition"
+            disabled={saving}
+            onClick={() => handleSave("sent")}
+            className="w-full py-3 bg-green-600 text-white rounded-lg font-semibold hover:bg-green-700 transition disabled:opacity-50"
           >
-            Salvar e Enviar
+            {saving ? "Salvando..." : "Salvar e Enviar"}
           </button>
 
           <Link

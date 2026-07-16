@@ -4,12 +4,17 @@ import { useState, useEffect } from "react";
 import { supabase } from "@/lib/supabase";
 import type { Client } from "@/types";
 
+const emptyForm = { name: "", document: "", phone: "", email: "" };
+
 export default function ClientesPage() {
   const [clients, setClients] = useState<Client[]>([]);
+  const [companyId, setCompanyId] = useState("");
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
-  const [form, setForm] = useState({ name: "", document: "", phone: "", email: "" });
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [form, setForm] = useState(emptyForm);
   const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
 
   async function loadClients() {
     const { data: { user } } = await supabase.auth.getUser();
@@ -22,6 +27,7 @@ export default function ClientesPage() {
       .single();
 
     if (!company) { setLoading(false); return; }
+    setCompanyId(company.id);
 
     const { data } = await supabase
       .from("clients")
@@ -35,31 +41,66 @@ export default function ClientesPage() {
 
   useEffect(() => { loadClients(); }, []);
 
-  async function handleCreate(e: React.FormEvent) {
+  function openCreateModal() {
+    setEditingId(null);
+    setForm(emptyForm);
+    setError("");
+    setShowModal(true);
+  }
+
+  function openEditModal(client: Client) {
+    setEditingId(client.id);
+    setForm({
+      name: client.name,
+      document: client.document || "",
+      phone: client.phone || "",
+      email: client.email || "",
+    });
+    setError("");
+    setShowModal(true);
+  }
+
+  async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    setError("");
     setSaving(true);
 
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return;
+    try {
+      if (editingId) {
+        const { error } = await supabase
+          .from("clients")
+          .update({ ...form, updated_at: new Date().toISOString() })
+          .eq("id", editingId);
 
-    const { data: company } = await supabase
-      .from("companies")
-      .select("id")
-      .eq("owner_id", user.id)
-      .single();
+        if (error) throw error;
+      } else {
+        const { error } = await supabase
+          .from("clients")
+          .insert({ ...form, company_id: companyId });
 
-    if (!company) return;
+        if (error) throw error;
+      }
 
-    const { error } = await supabase
-      .from("clients")
-      .insert({ ...form, company_id: company.id });
-
-    if (!error) {
       setShowModal(false);
-      setForm({ name: "", document: "", phone: "", email: "" });
+      setForm(emptyForm);
+      setEditingId(null);
       loadClients();
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Erro ao salvar cliente.");
+    } finally {
+      setSaving(false);
     }
-    setSaving(false);
+  }
+
+  async function handleDelete(id: string) {
+    if (!confirm("Tem certeza que deseja excluir este cliente?")) return;
+
+    const { error } = await supabase.from("clients").delete().eq("id", id);
+    if (error) {
+      alert("Nao foi possivel excluir. O cliente pode estar vinculado a orcamentos existentes.");
+      return;
+    }
+    loadClients();
   }
 
   return (
@@ -70,7 +111,7 @@ export default function ClientesPage() {
           <p className="text-gray-500 mt-1">{clients.length} clientes cadastrados</p>
         </div>
         <button
-          onClick={() => setShowModal(true)}
+          onClick={openCreateModal}
           className="px-5 py-2.5 bg-gradient-to-r from-blue-600 to-purple-600 text-white rounded-lg font-semibold hover:shadow-lg transition flex items-center gap-2"
         >
           <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -95,31 +136,54 @@ export default function ClientesPage() {
       ) : (
         <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
           {clients.map((client) => (
-            <div key={client.id} className="bg-white rounded-xl shadow-md p-6 hover:shadow-lg transition">
+            <div key={client.id} className="bg-white rounded-xl shadow-md p-6 hover:shadow-lg transition group relative">
               <div className="flex items-center gap-3 mb-4">
-                <div className="w-10 h-10 bg-gradient-to-r from-blue-600 to-purple-600 rounded-full flex items-center justify-center text-white font-bold">
+                <div className="w-10 h-10 bg-gradient-to-r from-blue-600 to-purple-600 rounded-full flex items-center justify-center text-white font-bold shrink-0">
                   {client.name[0]}
                 </div>
-                <div className="min-w-0">
+                <div className="min-w-0 flex-1">
                   <p className="font-semibold text-gray-800 truncate">{client.name}</p>
                   <p className="text-xs text-gray-500">{client.document}</p>
                 </div>
               </div>
-              <div className="text-sm text-gray-500 space-y-1">
+              <div className="text-sm text-gray-500 space-y-1 mb-3">
                 {client.phone && <p>{client.phone}</p>}
                 {client.email && <p className="truncate">{client.email}</p>}
+              </div>
+              <div className="flex gap-2 pt-3 border-t border-gray-100">
+                <button
+                  onClick={() => openEditModal(client)}
+                  className="flex-1 py-1.5 text-xs font-medium text-blue-600 hover:bg-blue-50 rounded-lg transition"
+                >
+                  Editar
+                </button>
+                <button
+                  onClick={() => handleDelete(client.id)}
+                  className="flex-1 py-1.5 text-xs font-medium text-red-500 hover:bg-red-50 rounded-lg transition"
+                >
+                  Excluir
+                </button>
               </div>
             </div>
           ))}
         </div>
       )}
 
-      {/* Modal Novo Cliente */}
+      {/* Modal Novo/Editar Cliente */}
       {showModal && (
         <div className="fixed inset-0 bg-black/30 z-50 flex items-center justify-center p-4">
           <div className="bg-white rounded-xl shadow-lg p-6 w-full max-w-md">
-            <h2 className="text-lg font-bold text-gray-800 mb-4">Novo Cliente</h2>
-            <form onSubmit={handleCreate} className="space-y-3">
+            <h2 className="text-lg font-bold text-gray-800 mb-4">
+              {editingId ? "Editar Cliente" : "Novo Cliente"}
+            </h2>
+
+            {error && (
+              <div className="mb-3 p-2.5 bg-red-50 border border-red-200 rounded-lg">
+                <p className="text-xs text-red-600">{error}</p>
+              </div>
+            )}
+
+            <form onSubmit={handleSubmit} className="space-y-3">
               <input
                 type="text"
                 placeholder="Nome"
