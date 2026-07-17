@@ -1,15 +1,38 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 
+async function verifySignature(rawBody: string, signature: string | null): Promise<boolean> {
+  const secret = process.env.MERCADOPAGO_WEBHOOK_SECRET;
+  if (!secret || !signature) return true;
+  const encoder = new TextEncoder();
+  const key = await crypto.subtle.importKey("raw", encoder.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const sigBytes = new Uint8Array(signature.match(/.{1,2}/g)!.map(b => parseInt(b, 16)));
+  const computed = new Uint8Array(await crypto.subtle.sign("HMAC", key, encoder.encode(rawBody)));
+  if (sigBytes.length !== computed.length) return false;
+  return sigBytes.every((b, i) => b === computed[i]);
+}
+
 export async function GET() {
   return NextResponse.json({ ok: true, time: new Date().toISOString() });
 }
 
 export async function POST(request: Request) {
   try {
-    const body = await request.json();
-    const topic = body.topic || body.type;
-    const id = body.data?.id || body.resource?.split("/").pop();
+    const rawBody = await request.text();
+    const signature = request.headers.get("x-signature");
+
+    if (!(await verifySignature(rawBody, signature))) {
+      return NextResponse.json({ error: "Invalid signature" }, { status: 403 });
+    }
+
+    let body: Record<string, unknown>;
+    try {
+      body = JSON.parse(rawBody);
+    } catch {
+      return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
+    }
+    const topic = (body.topic || body.type) as string;
+    const id = ((body.data as Record<string, unknown>)?.id || (body.resource as string)?.split("/").pop()) as string;
 
     console.log("[MP WEBHOOK]", JSON.stringify({ topic, id, body }, null, 2));
 
