@@ -71,11 +71,24 @@ export async function POST(request: Request) {
       if (mpResponse.ok) {
         const payment = await mpResponse.json();
 
-        const { data: subscription } = await admin
-          .from("subscriptions")
-          .select("id, company_id")
-          .eq("mercadopago_preapproval_id", payment.preapproval_id || payment.order?.id)
-          .maybeSingle();
+        // Tentar encontrar subscription pelo external_reference (preference) ou preapproval_id
+        let ref: { subscription_id?: string; company_id?: string } = {};
+        try {
+          ref = JSON.parse(payment.external_reference || "{}");
+        } catch { /* ignora */ }
+
+        const lookupId = ref.subscription_id || null;
+        const preapprovalLookup = payment.preapproval_id || payment.order?.id;
+
+        let subscription: { id: string; company_id: string } | null = null;
+
+        if (lookupId) {
+          const { data } = await admin.from("subscriptions").select("id, company_id").eq("id", lookupId).maybeSingle();
+          subscription = data;
+        } else if (preapprovalLookup) {
+          const { data } = await admin.from("subscriptions").select("id, company_id").eq("mercadopago_preapproval_id", preapprovalLookup).maybeSingle();
+          subscription = data;
+        }
 
         if (subscription) {
           await admin.from("payments").insert({
@@ -86,6 +99,23 @@ export async function POST(request: Request) {
             amount: payment.transaction_amount,
             paid_at: payment.status === "approved" ? new Date().toISOString() : null,
           });
+
+          if (payment.status === "approved") {
+            const now = new Date();
+            const periodEnd = new Date(now);
+            periodEnd.setDate(periodEnd.getDate() + 30);
+
+            await admin
+              .from("subscriptions")
+              .update({
+                status: "active",
+                current_period_start: now.toISOString(),
+                current_period_end: periodEnd.toISOString(),
+                mercadopago_subscription_id: payment.id?.toString(),
+                updated_at: now.toISOString(),
+              })
+              .eq("id", subscription.id);
+          }
         }
       }
     }
