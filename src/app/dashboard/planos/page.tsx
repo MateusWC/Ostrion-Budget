@@ -8,7 +8,6 @@ import type { Plan, Subscription } from "@/types";
 export default function PlanosPage() {
   const [plans, setPlans] = useState<Plan[]>([]);
   const [subscription, setSubscription] = useState<Subscription | null>(null);
-  const [selectedPlan, setSelectedPlan] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [confirming, setConfirming] = useState(false);
 
@@ -31,7 +30,6 @@ export default function PlanosPage() {
 
     setPlans(planResult.data || []);
     setSubscription(subResult.data);
-    setSelectedPlan(subResult.data?.plan_id || null);
     setLoading(false);
   }
 
@@ -115,19 +113,44 @@ export default function PlanosPage() {
       <div className="grid md:grid-cols-2 gap-6 max-w-2xl mx-auto">
         {plans.map((plan) => {
           const isCurrent = subscription?.plan_id === plan.id || (!subscription && plan.name === "Gratuito");
-          const isSelected = selectedPlan === plan.id || (!selectedPlan && plan.name === "Gratuito");
           const isPro = plan.name === "Pro";
           const isFree = plan.name === "Gratuito";
+
+          const handleAction = async () => {
+            if (isCurrent) return;
+            if (isFree) {
+              const res = await fetch("/api/subscriptions/cancel", { method: "POST" });
+              const data = await res.json();
+              if (data.success || data.sandbox_bypass) {
+                window.location.reload();
+              } else {
+                alert("Erro ao cancelar: " + (data.error || "Tente novamente"));
+              }
+            } else {
+              const res = await fetch("/api/subscriptions/create", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ plan_id: plan.id }),
+              });
+              const data = await res.json();
+              if (data.sandbox_bypass) {
+                window.location.reload();
+              } else if (data.init_point || data.sandbox_init_point) {
+                window.location.href = data.sandbox_init_point || data.init_point;
+              } else {
+                alert("Erro: " + (data.error || "Tente novamente"));
+              }
+            }
+          };
 
           return (
             <div
               key={plan.id}
-              onClick={() => setSelectedPlan(plan.id)}
-              className={`relative bg-white rounded-2xl p-8 cursor-pointer transition-all ${
+              className={`relative bg-white rounded-2xl p-8 transition-all ${
                 plan.highlighted
                   ? "ring-2 ring-blue-600 shadow-xl scale-[1.02]"
                   : "shadow-md hover:shadow-lg border border-gray-100"
-              } ${isSelected && !plan.highlighted ? "ring-2 ring-blue-400" : ""}`}
+              }`}
             >
               {plan.highlighted && (
                 <div className="absolute -top-3 left-1/2 -translate-x-1/2 bg-gradient-to-r from-blue-600 to-purple-600 text-white text-xs font-bold px-4 py-1 rounded-full">
@@ -176,45 +199,16 @@ export default function PlanosPage() {
                 >
                   Plano atual
                 </button>
-              ) : isFree ? (
-                <button
-                  onClick={async () => {
-                    const res = await fetch("/api/subscriptions/cancel", { method: "POST" });
-                    const data = await res.json();
-                    if (data.success || data.sandbox_bypass) {
-                      window.location.reload();
-                    } else {
-                      alert("Erro ao cancelar: " + (data.error || "Tente novamente"));
-                    }
-                  }}
-                  className="w-full py-3 bg-gray-100 text-gray-600 rounded-lg font-semibold text-sm hover:bg-gray-200 transition"
-                >
-                  Mudar para Gratuito
-                </button>
-              ) : isSelected ? (
-                <button
-                  onClick={async () => {
-                    const res = await fetch("/api/subscriptions/create", {
-                      method: "POST",
-                      headers: { "Content-Type": "application/json" },
-                      body: JSON.stringify({ plan_id: plan.id }),
-                    });
-                    const data = await res.json();
-                    if (data.sandbox_bypass) {
-                      window.location.reload();
-                    } else if (data.init_point || data.sandbox_init_point) {
-                      window.location.href = data.sandbox_init_point || data.init_point;
-                    } else {
-                      alert("Erro: " + (data.error || "Tente novamente"));
-                    }
-                  }}
-                  className="w-full py-3 bg-gradient-to-r from-blue-600 to-purple-600 text-white rounded-lg font-semibold text-sm hover:shadow-lg transition"
-                >
-                  Assinar {plan.name}
-                </button>
               ) : (
-                <button className="w-full py-3 bg-gray-100 text-gray-600 rounded-lg font-semibold text-sm hover:bg-gray-200 transition">
-                  Escolher {plan.name}
+                <button
+                  onClick={handleAction}
+                  className={`w-full py-3 rounded-lg font-semibold text-sm transition ${
+                    isFree
+                      ? "bg-gray-100 text-gray-600 hover:bg-gray-200"
+                      : "bg-gradient-to-r from-blue-600 to-purple-600 text-white hover:shadow-lg"
+                  }`}
+                >
+                  {isFree ? "Mudar para Gratuito" : `Assinar ${plan.name}`}
                 </button>
               )}
             </div>
