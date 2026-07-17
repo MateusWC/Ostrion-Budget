@@ -30,7 +30,7 @@ export default async function Home() {
             <a href="#planos" className="text-gray-600 hover:text-blue-600 transition">
               Planos
             </a>
-            <a href="mailto:suporte@ostrion.com.br" className="text-gray-600 hover:text-blue-600 transition">
+            <a href="#contato" className="text-gray-600 hover:text-blue-600 transition">
               Contato
             </a>
              <a href="/auth?mode=login" className="px-6 py-2 bg-gradient-to-r from-blue-600 to-purple-600 text-white rounded-lg hover:shadow-lg transition">
@@ -264,7 +264,7 @@ export default async function Home() {
       </section>
 
       {/* Footer */}
-      <footer className="container mx-auto px-4 py-12 border-t">
+      <footer id="contato" className="container mx-auto px-4 py-12 border-t">
         <div className="grid md:grid-cols-4 gap-8">
           <div>
             <div className="flex items-center space-x-2 mb-4">
@@ -286,12 +286,12 @@ export default async function Home() {
             </ul>
           </div>
           <div>
-            <h4 className="font-bold mb-4">Empresa</h4>
-            <ul className="space-y-2 text-gray-600 text-sm">
-              <li><a href="#" className="hover:text-blue-600">Sobre</a></li>
-              <li><a href="#" className="hover:text-blue-600">Blog</a></li>
-              <li><a href="mailto:suporte@ostrion.com.br" className="hover:text-blue-600">Contato</a></li>
-            </ul>
+            <h4 className="font-bold mb-4">Contato</h4>
+            <p className="text-gray-600 text-sm">
+              <a href="mailto:suporte@ostrion.com.br" className="hover:text-blue-600">
+                suporte@ostrion.com.br
+              </a>
+            </p>
           </div>
           <div>
             <h4 className="font-bold mb-4">Legal</h4>
