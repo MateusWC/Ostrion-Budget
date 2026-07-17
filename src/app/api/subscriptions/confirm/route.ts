@@ -9,8 +9,52 @@ export async function POST(request: Request) {
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-    const { payment_id } = await request.json();
-    if (!payment_id) return NextResponse.json({ error: "payment_id ausente" }, { status: 400 });
+    const { payment_id, preapproval_id } = await request.json();
+
+    const { data: company } = await supabase
+      .from("companies")
+      .select("id")
+      .eq("owner_id", user.id)
+      .single();
+
+    if (!company) return NextResponse.json({ error: "Empresa nao encontrada" }, { status: 400 });
+
+    // Confirmacao via preapproval (assinatura recorrente)
+    if (preapproval_id && !payment_id) {
+      const mpResponse = await fetch(`https://api.mercadopago.com/preapproval/${preapproval_id}`, {
+        headers: { Authorization: `Bearer ${process.env.MERCADOPAGO_ACCESS_TOKEN}` },
+      });
+
+      if (!mpResponse.ok) {
+        return NextResponse.json({ error: "Preapproval nao encontrado" }, { status: 404 });
+      }
+
+      const preapproval = await mpResponse.json();
+
+      if (preapproval.status === "authorized") {
+        const now = new Date();
+        const periodEnd = new Date(now);
+        periodEnd.setDate(periodEnd.getDate() + 30);
+
+        await admin
+          .from("subscriptions")
+          .update({
+            status: "active",
+            current_period_start: now.toISOString(),
+            current_period_end: periodEnd.toISOString(),
+            mercadopago_subscription_id: preapproval.id,
+            updated_at: now.toISOString(),
+          })
+          .eq("mercadopago_preapproval_id", preapproval_id);
+
+        return NextResponse.json({ status: "active", activated: true });
+      }
+
+      return NextResponse.json({ status: preapproval.status, activated: false });
+    }
+
+    // Confirmacao via payment_id (Checkout Pro)
+    if (!payment_id) return NextResponse.json({ error: "payment_id ou preapproval_id ausente" }, { status: 400 });
 
     // Verificar pagamento no Mercado Pago
     const mpResponse = await fetch(`https://api.mercadopago.com/v1/payments/${payment_id}`, {
@@ -34,15 +78,9 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Referencia invalida" }, { status: 400 });
     }
 
-    // Confirmar que a empresa pertence ao usuario
-    const { data: company } = await supabase
-      .from("companies")
-      .select("id")
-      .eq("owner_id", user.id)
-      .eq("id", ref.company_id)
-      .maybeSingle();
-
-    if (!company) return NextResponse.json({ error: "Empresa invalida" }, { status: 403 });
+    if (ref.company_id !== company.id) {
+      return NextResponse.json({ error: "Empresa invalida" }, { status: 403 });
+    }
 
     if (payment.status !== "approved") {
       return NextResponse.json({ status: payment.status, activated: false });

@@ -10,6 +10,8 @@ export default function PlanosPage() {
   const [subscription, setSubscription] = useState<Subscription | null>(null);
   const [loading, setLoading] = useState(true);
   const [confirming, setConfirming] = useState(false);
+  const [emailModal, setEmailModal] = useState<{ planId: string; planName: string } | null>(null);
+  const [payerEmail, setPayerEmail] = useState("");
 
   async function load() {
     const { data: { user } } = await supabase.auth.getUser();
@@ -35,23 +37,22 @@ export default function PlanosPage() {
 
   useEffect(() => {
     async function init() {
-      // Detectar retorno do checkout do Mercado Pago
       const params = new URLSearchParams(window.location.search);
       const paymentId = params.get("payment_id") || params.get("collection_id");
+      const preapprovalId = params.get("preapproval_id");
       const status = params.get("status") || params.get("collection_status");
 
-      if (paymentId && status === "approved") {
+      if ((paymentId && status === "approved") || preapprovalId) {
         setConfirming(true);
         try {
           await fetch("/api/subscriptions/confirm", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ payment_id: paymentId }),
+            body: JSON.stringify({ payment_id: paymentId, preapproval_id: preapprovalId }),
           });
         } catch {
           // ignora
         }
-        // Limpar params da URL
         window.history.replaceState({}, "", "/dashboard/planos");
         setConfirming(false);
       }
@@ -118,28 +119,12 @@ export default function PlanosPage() {
 
           const handleAction = async () => {
             if (isCurrent) return;
-            if (isFree) {
-              const res = await fetch("/api/subscriptions/cancel", { method: "POST" });
-              const data = await res.json();
-              if (data.success || data.sandbox_bypass) {
-                window.location.reload();
-              } else {
-                alert("Erro ao cancelar: " + (data.error || "Tente novamente"));
-              }
+            const res = await fetch("/api/subscriptions/cancel", { method: "POST" });
+            const data = await res.json();
+            if (data.success || data.sandbox_bypass) {
+              window.location.reload();
             } else {
-              const res = await fetch("/api/subscriptions/create", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ plan_id: plan.id }),
-              });
-              const data = await res.json();
-              if (data.sandbox_bypass) {
-                window.location.reload();
-              } else if (data.init_point || data.sandbox_init_point) {
-                window.location.href = data.sandbox_init_point || data.init_point;
-              } else {
-                alert("Erro: " + (data.error || "Tente novamente"));
-              }
+              alert("Erro ao cancelar: " + (data.error || "Tente novamente"));
             }
           };
 
@@ -201,7 +186,7 @@ export default function PlanosPage() {
                 </button>
               ) : (
                 <button
-                  onClick={handleAction}
+                  onClick={() => isFree ? handleAction() : setEmailModal({ planId: plan.id, planName: plan.name })}
                   className={`w-full py-3 rounded-lg font-semibold text-sm transition ${
                     isFree
                       ? "bg-gray-100 text-gray-600 hover:bg-gray-200"
@@ -215,6 +200,60 @@ export default function PlanosPage() {
           );
         })}
       </div>
+
+      {emailModal && (
+        <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4" onClick={() => setEmailModal(null)}>
+          <div className="bg-white rounded-2xl shadow-2xl p-6 w-full max-w-sm" onClick={(e) => e.stopPropagation()}>
+            <h3 className="text-lg font-bold text-gray-800 mb-2">Assinar {emailModal.planName}</h3>
+            <p className="text-sm text-gray-500 mb-4">Informe o email de quem vai efetuar o pagamento:</p>
+            <input
+              type="email"
+              placeholder="email@exemplo.com"
+              value={payerEmail}
+              onChange={(e) => setPayerEmail(e.target.value)}
+              onKeyDown={(e) => { if (e.key === "Enter") { document.querySelector<HTMLButtonElement>("#confirm-email-btn")?.click(); } }}
+              className="w-full px-4 py-3 border-2 border-gray-200 rounded-lg text-sm focus:border-blue-600 focus:outline-none mb-4"
+              autoFocus
+            />
+            <div className="flex gap-3">
+              <button
+                onClick={() => setEmailModal(null)}
+                className="flex-1 py-2.5 border-2 border-gray-200 text-gray-600 rounded-lg font-semibold text-sm hover:bg-gray-50 transition"
+              >
+                Cancelar
+              </button>
+              <button
+                id="confirm-email-btn"
+                onClick={() => {
+                  if (!payerEmail.includes("@")) { alert("Email invalido"); return; }
+                  setEmailModal(null);
+                  const found = plans.find((p) => p.id === emailModal.planId);
+                  if (found) {
+                    const idx = plans.indexOf(found);
+                    // The handleAction captures the plan from closure, we need a different approach
+                    fetch("/api/subscriptions/create", {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({ plan_id: emailModal.planId, payer_email: payerEmail }),
+                    }).then(r => r.json()).then(data => {
+                      if (data.sandbox_bypass) {
+                        window.location.reload();
+                      } else if (data.init_point || data.sandbox_init_point) {
+                        window.location.href = data.sandbox_init_point || data.init_point;
+                      } else {
+                        alert("Erro: " + (data.error || "Tente novamente"));
+                      }
+                    });
+                  }
+                }}
+                className="flex-1 py-2.5 bg-gradient-to-r from-blue-600 to-purple-600 text-white rounded-lg font-semibold text-sm hover:shadow-lg transition"
+              >
+                Confirmar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

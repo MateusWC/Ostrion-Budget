@@ -7,11 +7,14 @@ export async function POST(request: Request) {
     const topic = body.topic || body.type;
     const id = body.data?.id || body.resource?.split("/").pop();
 
+    console.log("[MP WEBHOOK]", JSON.stringify({ topic, id, body }, null, 2));
+
+    const admin = createAdminClient();
+    await admin.from("webhook_logs").insert({ topic, body: body as Record<string, unknown> });
+
     if (!topic || !id) {
       return NextResponse.json({ error: "Invalid payload" }, { status: 400 });
     }
-
-    const admin = createAdminClient();
 
     if (topic === "subscription_preapproval" || topic === "preapproval") {
       const mpResponse = await fetch(

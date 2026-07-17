@@ -9,7 +9,7 @@ export async function POST(request: Request) {
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-    const { plan_id } = await request.json();
+    const { plan_id, payer_email } = await request.json();
 
     const { data: plan } = await supabase
       .from("plans")
@@ -112,9 +112,10 @@ export async function POST(request: Request) {
             transaction_amount: plan.price,
             currency_id: "BRL",
           },
-          payer_email: user.email,
+          payer_email: payer_email || user.email,
           back_url: `${siteUrl}/dashboard/planos`,
           status: "pending",
+          notification_url: `${siteUrl}/api/webhooks/mercadopago`,
         }),
       });
 
