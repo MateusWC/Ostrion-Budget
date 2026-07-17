@@ -30,34 +30,37 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  const admin = createAdminClient();
+  let body: Record<string, unknown> = {};
+  let rawBody = "";
+
   try {
-    const rawBody = await request.text();
+    rawBody = await request.text();
     const signature = request.headers.get("x-signature");
 
-    let body: Record<string, unknown>;
+    // Sempre tenta logar o payload recebido, seja qual for o formato
     try {
       body = JSON.parse(rawBody);
     } catch {
-      return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
+      body = { raw: rawBody };
     }
 
-    // Notificacoes de teste do simulador nao precisam de assinatura
-    if ((body.type as string) !== "test") {
-      if (!(await verifySignature(rawBody, signature))) {
-        console.log("[MP WEBHOOK] Assinatura invalida");
-        return NextResponse.json({ error: "Invalid signature" }, { status: 403 });
-      }
-    }
-    const topic = (body.topic || body.type) as string;
-    const id = ((body.data as Record<string, unknown>)?.id || (body.resource as string)?.split("/").pop()) as string;
+    const topic = (body.topic || body.type) as string | undefined;
+    const id = ((body.data as Record<string, unknown>)?.id || (body.resource as string)?.split("/").pop()) as string | undefined;
 
     console.log("[MP WEBHOOK]", JSON.stringify({ topic, id, body }, null, 2));
 
-    const admin = createAdminClient();
-    await admin.from("webhook_logs").insert({ topic, body: body as Record<string, unknown> });
+    // Armazena SEMPRE, sem exceção, independente do tipo ou validade
+    await admin.from("webhook_logs").insert({ topic: topic || "unknown", body });
 
     if (!topic || !id) {
-      return NextResponse.json({ error: "Invalid payload" }, { status: 400 });
+      return NextResponse.json({ received: true });
+    }
+
+    const validSignature = await verifySignature(rawBody, signature);
+    if (!validSignature) {
+      console.log("[MP WEBHOOK] Assinatura invalida — payload logado mas nao processado");
+      return NextResponse.json({ received: true });
     }
 
     if (topic === "subscription_preapproval" || topic === "preapproval") {
