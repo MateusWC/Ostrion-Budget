@@ -1,6 +1,18 @@
+"use client";
+
+import { useState } from "react";
 import Link from "next/link";
 
 export default function SuportePage() {
+  const [copied, setCopied] = useState(false);
+  const email = "suporte@ostrion.com.br";
+
+  const handleCopy = async () => {
+    await navigator.clipboard.writeText(email);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
+
   return (
     <div>
       <div className="mb-6">
@@ -21,15 +33,29 @@ export default function SuportePage() {
           </div>
         </div>
 
-        <a
-          href="mailto:suporte@ostrion.com.br"
-          className="inline-flex items-center gap-3 bg-gradient-to-r from-blue-600 to-purple-600 text-white px-6 py-3 rounded-xl font-semibold text-base hover:shadow-lg transition"
-        >
-          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
-          </svg>
-          suporte@ostrion.com.br
-        </a>
+        <div className="flex items-center gap-3 bg-gray-50 rounded-xl p-4">
+          <span className="text-base font-semibold text-gray-800">{email}</span>
+          <button
+            onClick={handleCopy}
+            className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg transition bg-white border border-gray-200 text-gray-600 hover:border-blue-300 hover:text-blue-600"
+          >
+            {copied ? (
+              <>
+                <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                </svg>
+                Copiado
+              </>
+            ) : (
+              <>
+                <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                </svg>
+                Copiar
+              </>
+            )}
+          </button>
+        </div>
 
         <div className="mt-8 p-4 bg-gray-50 rounded-xl">
           <p className="text-sm text-gray-500">
