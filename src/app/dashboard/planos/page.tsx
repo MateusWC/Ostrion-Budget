@@ -12,6 +12,7 @@ export default function PlanosPage() {
   const [confirming, setConfirming] = useState(false);
   const [emailModal, setEmailModal] = useState<{ planId: string; planName: string } | null>(null);
   const [payerEmail, setPayerEmail] = useState("");
+  const [subscribing, setSubscribing] = useState(false);
 
   async function load() {
     const { data: { user } } = await supabase.auth.getUser();
@@ -218,37 +219,46 @@ export default function PlanosPage() {
             <div className="flex gap-3">
               <button
                 onClick={() => setEmailModal(null)}
-                className="flex-1 py-2.5 border-2 border-gray-200 text-gray-600 rounded-lg font-semibold text-sm hover:bg-gray-50 transition"
+                disabled={subscribing}
+                className="flex-1 py-2.5 border-2 border-gray-200 text-gray-600 rounded-lg font-semibold text-sm hover:bg-gray-50 transition disabled:opacity-40"
               >
                 Cancelar
               </button>
               <button
                 id="confirm-email-btn"
-                onClick={() => {
+                disabled={subscribing}
+                onClick={async () => {
                   if (!payerEmail.includes("@")) { alert("Email invalido"); return; }
-                  setEmailModal(null);
-                  const found = plans.find((p) => p.id === emailModal.planId);
-                  if (found) {
-                    const idx = plans.indexOf(found);
-                    // The handleAction captures the plan from closure, we need a different approach
-                    fetch("/api/subscriptions/create", {
+                  setSubscribing(true);
+                  try {
+                    const res = await fetch("/api/subscriptions/create", {
                       method: "POST",
                       headers: { "Content-Type": "application/json" },
                       body: JSON.stringify({ plan_id: emailModal.planId, payer_email: payerEmail }),
-                    }).then(r => r.json()).then(data => {
-                      if (data.sandbox_bypass) {
-                        window.location.reload();
-                      } else if (data.init_point || data.sandbox_init_point) {
-                        window.location.href = data.sandbox_init_point || data.init_point;
-                      } else {
-                        alert("Erro: " + (data.error || "Tente novamente"));
-                      }
                     });
+                    const data = await res.json();
+                    if (data.sandbox_bypass) {
+                      window.location.reload();
+                    } else if (data.init_point || data.sandbox_init_point) {
+                      window.location.href = data.sandbox_init_point || data.init_point;
+                    } else {
+                      alert("Erro: " + (data.error || "Tente novamente"));
+                      setSubscribing(false);
+                    }
+                  } catch {
+                    alert("Erro ao conectar. Tente novamente.");
+                    setSubscribing(false);
                   }
                 }}
-                className="flex-1 py-2.5 bg-gradient-to-r from-blue-600 to-purple-600 text-white rounded-lg font-semibold text-sm hover:shadow-lg transition"
+                className="flex-1 py-2.5 bg-gradient-to-r from-blue-600 to-purple-600 text-white rounded-lg font-semibold text-sm hover:shadow-lg transition disabled:opacity-60 flex items-center justify-center gap-2"
               >
-                Confirmar
+                {subscribing && (
+                  <svg className="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
+                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+                  </svg>
+                )}
+                {subscribing ? "Redirecionando..." : "Confirmar"}
               </button>
             </div>
           </div>

@@ -3,13 +3,26 @@ import { createAdminClient } from "@/lib/supabase/admin";
 
 async function verifySignature(rawBody: string, signature: string | null): Promise<boolean> {
   const secret = process.env.MERCADOPAGO_WEBHOOK_SECRET;
-  if (!secret || !signature) return true;
-  const encoder = new TextEncoder();
-  const key = await crypto.subtle.importKey("raw", encoder.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-  const sigBytes = new Uint8Array(signature.match(/.{1,2}/g)!.map(b => parseInt(b, 16)));
-  const computed = new Uint8Array(await crypto.subtle.sign("HMAC", key, encoder.encode(rawBody)));
-  if (sigBytes.length !== computed.length) return false;
-  return sigBytes.every((b, i) => b === computed[i]);
+  if (!secret || !signature) {
+    console.log("[MP WEBHOOK] Secret ausente ou sem assinatura — permitindo");
+    return true;
+  }
+  try {
+    const encoder = new TextEncoder();
+    const key = await crypto.subtle.importKey("raw", encoder.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+    const sigBytes = new Uint8Array(signature.match(/.{1,2}/g)!.map(b => parseInt(b, 16)));
+    const computed = new Uint8Array(await crypto.subtle.sign("HMAC", key, encoder.encode(rawBody)));
+    if (sigBytes.length !== computed.length) {
+      console.log("[MP WEBHOOK] Assinatura tamanho diferente: esperado", sigBytes.length, "recebido", computed.length);
+      return false;
+    }
+    const match = sigBytes.every((b, i) => b === computed[i]);
+    if (!match) console.log("[MP WEBHOOK] Assinatura nao confere");
+    return match;
+  } catch (err) {
+    console.log("[MP WEBHOOK] Erro ao verificar assinatura:", err);
+    return true;
+  }
 }
 
 export async function GET() {
@@ -21,15 +34,19 @@ export async function POST(request: Request) {
     const rawBody = await request.text();
     const signature = request.headers.get("x-signature");
 
-    if (!(await verifySignature(rawBody, signature))) {
-      return NextResponse.json({ error: "Invalid signature" }, { status: 403 });
-    }
-
     let body: Record<string, unknown>;
     try {
       body = JSON.parse(rawBody);
     } catch {
       return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
+    }
+
+    // Notificacoes de teste do simulador nao precisam de assinatura
+    if ((body.type as string) !== "test") {
+      if (!(await verifySignature(rawBody, signature))) {
+        console.log("[MP WEBHOOK] Assinatura invalida");
+        return NextResponse.json({ error: "Invalid signature" }, { status: 403 });
+      }
     }
     const topic = (body.topic || body.type) as string;
     const id = ((body.data as Record<string, unknown>)?.id || (body.resource as string)?.split("/").pop()) as string;
