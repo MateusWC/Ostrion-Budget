@@ -31,37 +31,37 @@ export async function POST(request: Request) {
       );
 
       if (!mpResponse.ok) {
-        return NextResponse.json({ error: "Failed to fetch preapproval" }, { status: 500 });
-      }
+        console.log("[MP WEBHOOK] Preapproval nao encontrado (simulacao):", id);
+      } else {
+        const preapproval = await mpResponse.json();
 
-      const preapproval = await mpResponse.json();
+        const statusMap: Record<string, string> = {
+          authorized: "active",
+          pending: "pending",
+          paused: "past_due",
+          cancelled: "cancelled",
+        };
 
-      const statusMap: Record<string, string> = {
-        authorized: "active",
-        pending: "pending",
-        paused: "past_due",
-        cancelled: "cancelled",
-      };
+        const newStatus = statusMap[preapproval.status] || "pending";
 
-      const newStatus = statusMap[preapproval.status] || "pending";
+        const { error } = await admin
+          .from("subscriptions")
+          .update({
+            status: newStatus,
+            current_period_start: preapproval.auto_recurring?.start_date
+              ? new Date(preapproval.auto_recurring.start_date).toISOString()
+              : undefined,
+            current_period_end: preapproval.auto_recurring?.end_date
+              ? new Date(preapproval.auto_recurring.end_date).toISOString()
+              : undefined,
+            mercadopago_subscription_id: preapproval.id,
+            updated_at: new Date().toISOString(),
+          })
+          .eq("mercadopago_preapproval_id", preapproval.id);
 
-      const { error } = await admin
-        .from("subscriptions")
-        .update({
-          status: newStatus,
-          current_period_start: preapproval.auto_recurring?.start_date
-            ? new Date(preapproval.auto_recurring.start_date).toISOString()
-            : undefined,
-          current_period_end: preapproval.auto_recurring?.end_date
-            ? new Date(preapproval.auto_recurring.end_date).toISOString()
-            : undefined,
-          mercadopago_subscription_id: preapproval.id,
-          updated_at: new Date().toISOString(),
-        })
-        .eq("mercadopago_preapproval_id", preapproval.id);
-
-      if (error) {
-        console.error("Erro ao atualizar subscription:", error);
+        if (error) {
+          console.error("Erro ao atualizar subscription:", error);
+        }
       }
     }
 
