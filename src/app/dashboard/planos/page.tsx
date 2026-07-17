@@ -40,16 +40,15 @@ export default function PlanosPage() {
     async function init() {
       const params = new URLSearchParams(window.location.search);
       const paymentId = params.get("payment_id") || params.get("collection_id");
-      const preapprovalId = params.get("preapproval_id");
       const status = params.get("status") || params.get("collection_status");
 
-      if ((paymentId && status === "approved") || preapprovalId) {
+      if (paymentId && status === "approved") {
         setConfirming(true);
         try {
           await fetch("/api/subscriptions/confirm", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ payment_id: paymentId, preapproval_id: preapprovalId }),
+            body: JSON.stringify({ payment_id: paymentId }),
           });
         } catch {
           // ignora
