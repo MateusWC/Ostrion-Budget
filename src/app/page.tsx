@@ -1,6 +1,20 @@
 import OstrionIcon from "@/components/OstrionIcon";
+import { createClient } from "@/lib/supabase/server";
 
-export default function Home() {
+interface Plan {
+  id: string;
+  name: string;
+  price: number;
+  features: string[];
+  highlighted: boolean;
+}
+
+export default async function Home() {
+  const supabase = await createClient();
+  const { data: plans } = await supabase.from("plans").select("*").order("price");
+
+  const plansData: Plan[] = plans || [];
+
   return (
     <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-purple-50">
       {/* Header */}
@@ -16,7 +30,7 @@ export default function Home() {
             <a href="#planos" className="text-gray-600 hover:text-blue-600 transition">
               Planos
             </a>
-            <a href="#contato" className="text-gray-600 hover:text-blue-600 transition">
+            <a href="mailto:suporte@ostrion.com.br" className="text-gray-600 hover:text-blue-600 transition">
               Contato
             </a>
              <a href="/auth?mode=login" className="px-6 py-2 bg-gradient-to-r from-blue-600 to-purple-600 text-white rounded-lg hover:shadow-lg transition">
@@ -30,7 +44,7 @@ export default function Home() {
       <section className="container mx-auto px-4">
         <div className="max-w-4xl mx-auto text-center">
           <h1 className="text-5xl md:text-7xl font-bold mb-6">
-            Crie Orçamentos{" "}
+            Crie Orcamentos{" "}
             <span className="bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent">
               Profissionais
             </span>
@@ -38,8 +52,8 @@ export default function Home() {
             em Minutos
           </h1>
           <p className="text-xl text-gray-600 mb-12 max-w-2xl mx-auto">
-            A plataforma completa para empresários criarem, gerenciarem e compartilharem orçamentos com seus clientes.
-            Simples, rápido e profissional.
+            A plataforma completa para empresarios criarem, gerenciarem e compartilharem orcamentos com seus clientes.
+            Simples, rapido e profissional.
           </p>
            <div className="flex flex-col sm:flex-row gap-4 justify-center">
             <a href="/auth" className="px-8 py-4 bg-gradient-to-r from-blue-600 to-purple-600 text-white rounded-lg text-lg font-semibold hover:shadow-xl transition text-center">
@@ -56,7 +70,7 @@ export default function Home() {
       <section id="recursos" className="container mx-auto px-4 py-20">
         <div className="text-center mb-16">
           <h2 className="text-4xl md:text-5xl font-bold mb-4">
-            Tudo que você precisa para{" "}
+            Tudo que voce precisa para{" "}
             <span className="bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent">
               vender mais
             </span>
@@ -72,9 +86,9 @@ export default function Home() {
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
               </svg>
             </div>
-            <h3 className="text-2xl font-bold mb-3">Orçamentos Personalizados</h3>
+            <h3 className="text-2xl font-bold mb-3">Orcamentos Personalizados</h3>
             <p className="text-gray-600">
-              Crie orçamentos profissionais com sua marca, logo e cores personalizadas em poucos cliques.
+              Crie orcamentos profissionais com sua marca em poucos cliques.
             </p>
           </div>
 
@@ -87,7 +101,7 @@ export default function Home() {
             </div>
             <h3 className="text-2xl font-bold mb-3">PDF Profissional</h3>
             <p className="text-gray-600">
-              Gere PDFs elegantes automaticamente, prontos para impressão ou envio por email.
+              Gere PDFs elegantes automaticamente, prontos para impressao ou envio por email.
             </p>
           </div>
 
@@ -100,7 +114,7 @@ export default function Home() {
             </div>
             <h3 className="text-2xl font-bold mb-3">Link Online</h3>
             <p className="text-gray-600">
-              Compartilhe orçamentos via link exclusivo. Seus clientes visualizam de qualquer dispositivo.
+              Compartilhe orcamentos via link exclusivo. Seus clientes visualizam de qualquer dispositivo.
             </p>
           </div>
 
@@ -113,7 +127,7 @@ export default function Home() {
             </div>
             <h3 className="text-2xl font-bold mb-3">App Mobile</h3>
             <p className="text-gray-600">
-              Acesse pelo celular, tablet ou computador. Disponível para Android e Web.
+              Acesse pelo celular, tablet ou computador. Disponivel para Android e Web.
             </p>
           </div>
 
@@ -124,9 +138,9 @@ export default function Home() {
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
               </svg>
             </div>
-            <h3 className="text-2xl font-bold mb-3">Relatórios e Analytics</h3>
+            <h3 className="text-2xl font-bold mb-3">Relatorios e Analytics</h3>
             <p className="text-gray-600">
-              Acompanhe quantos orçamentos enviou, taxa de conversão e muito mais.
+              Acompanhe quantos orcamentos enviou, taxa de conversao e muito mais.
             </p>
           </div>
 
@@ -145,132 +159,91 @@ export default function Home() {
         </div>
       </section>
 
-      {/* Pricing Section */}
+      {/* Pricing Section - Dynamic from DB */}
       <section id="planos" className="container mx-auto px-4 py-20 bg-gradient-to-br from-blue-50 to-purple-50 rounded-3xl my-20">
         <div className="text-center mb-16">
           <h2 className="text-4xl md:text-5xl font-bold mb-4">
             Planos para todo{" "}
             <span className="bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent">
-              tamanho de negócio
+              tamanho de negocio
             </span>
           </h2>
-          <p className="text-xl text-gray-600">Escolha o plano ideal para você. Cancele quando quiser.</p>
+          <p className="text-xl text-gray-600">Escolha o plano ideal para voce. Cancele quando quiser.</p>
         </div>
 
-        <div className="grid md:grid-cols-3 gap-8 max-w-6xl mx-auto">
-          {/* Plan 1 - Starter */}
-          <div className="bg-white p-8 rounded-2xl shadow-lg">
-            <h3 className="text-2xl font-bold mb-2">Starter</h3>
-            <p className="text-gray-600 mb-6">Para quem está começando</p>
-            <div className="mb-6">
-              <span className="text-5xl font-bold">R$ 29</span>
-              <span className="text-gray-600">/mês</span>
-            </div>
-            <ul className="space-y-4 mb-8">
-              <li className="flex items-center">
-                <svg className="w-5 h-5 text-green-500 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                </svg>
-                Até 50 orçamentos/mês
-              </li>
-              <li className="flex items-center">
-                <svg className="w-5 h-5 text-green-500 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                </svg>
-                PDF e Links Online
-              </li>
-              <li className="flex items-center">
-                <svg className="w-5 h-5 text-green-500 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                </svg>
-                Suporte por email
-              </li>
-            </ul>
-            <a href="/auth" className="block w-full py-3 bg-gray-100 text-gray-800 rounded-lg font-semibold hover:bg-gray-200 transition text-center">
-              Login
-            </a>
-          </div>
+        <div className={`grid gap-8 max-w-4xl mx-auto ${plansData.length === 1 ? "grid-cols-1 justify-center" : "md:grid-cols-2"}`}>
+          {plansData.map((plan) => {
+            const isPro = plan.price > 0;
+            const isFree = plan.price === 0;
 
-          {/* Plan 2 - Professional (Highlighted) */}
-          <div className="bg-gradient-to-br from-blue-600 to-purple-600 p-8 rounded-2xl shadow-2xl transform scale-105">
-            <div className="bg-white/20 text-white text-sm font-bold px-3 py-1 rounded-full inline-block mb-4">
-              MAIS POPULAR
-            </div>
-            <h3 className="text-2xl font-bold mb-2 text-white">Professional</h3>
-            <p className="text-blue-100 mb-6">Para empresas em crescimento</p>
-            <div className="mb-6">
-              <span className="text-5xl font-bold text-white">R$ 79</span>
-              <span className="text-blue-100">/mês</span>
-            </div>
-            <ul className="space-y-4 mb-8 text-white">
-              <li className="flex items-center">
-                <svg className="w-5 h-5 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                </svg>
-                Orçamentos ilimitados
-              </li>
-              <li className="flex items-center">
-                <svg className="w-5 h-5 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                </svg>
-                Personalização completa
-              </li>
-              <li className="flex items-center">
-                <svg className="w-5 h-5 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                </svg>
-                Relatórios avançados
-              </li>
-              <li className="flex items-center">
-                <svg className="w-5 h-5 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                </svg>
-                Suporte prioritário
-              </li>
-            </ul>
-            <a href="/auth" className="block w-full py-3 bg-white text-blue-600 rounded-lg font-semibold hover:shadow-lg transition text-center">
-              Começar Agora
-            </a>
-          </div>
+            return (
+              <div
+                key={plan.id}
+                className={`relative p-8 rounded-2xl transition-all ${
+                  plan.highlighted
+                    ? "bg-gradient-to-br from-blue-600 to-purple-600 shadow-2xl scale-105"
+                    : "bg-white shadow-lg border border-gray-100"
+                }`}
+              >
+                {plan.highlighted && (
+                  <div className="absolute -top-3 left-1/2 -translate-x-1/2 bg-white/20 text-white text-xs font-bold px-4 py-1 rounded-full backdrop-blur">
+                    MAIS POPULAR
+                  </div>
+                )}
 
-          {/* Plan 3 - Enterprise */}
-          <div className="bg-white p-8 rounded-2xl shadow-lg">
-            <h3 className="text-2xl font-bold mb-2">Enterprise</h3>
-            <p className="text-gray-600 mb-6">Para grandes empresas</p>
-            <div className="mb-6">
-              <span className="text-5xl font-bold">R$ 199</span>
-              <span className="text-gray-600">/mês</span>
-            </div>
-            <ul className="space-y-4 mb-8">
-              <li className="flex items-center">
-                <svg className="w-5 h-5 text-green-500 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                </svg>
-                Tudo do Professional
-              </li>
-              <li className="flex items-center">
-                <svg className="w-5 h-5 text-green-500 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                </svg>
-                Usuários ilimitados
-              </li>
-              <li className="flex items-center">
-                <svg className="w-5 h-5 text-green-500 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                </svg>
-                API e Integrações
-              </li>
-              <li className="flex items-center">
-                <svg className="w-5 h-5 text-green-500 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                </svg>
-                Gerente de conta dedicado
-              </li>
-            </ul>
-            <button className="w-full py-3 bg-gray-100 text-gray-800 rounded-lg font-semibold hover:bg-gray-200 transition">
-              Falar com Vendas
-            </button>
-          </div>
+                <h3 className={`text-2xl font-bold mb-2 ${plan.highlighted ? "text-white" : "text-gray-800"}`}>
+                  {plan.name}
+                </h3>
+                <p className={`mb-6 ${plan.highlighted ? "text-blue-100" : "text-gray-600"}`}>
+                  {isFree ? "Para quem esta comecando" : "Para empresas em crescimento"}
+                </p>
+
+                <div className="mb-6">
+                  {isPro ? (
+                    <>
+                      <span className={`text-2xl line-through mr-2 ${plan.highlighted ? "text-white/50" : "text-gray-400"}`}>
+                        R$ 50
+                      </span>
+                      <span className={`text-5xl font-bold ${plan.highlighted ? "text-white" : "text-gray-800"}`}>
+                        R$ {plan.price}
+                      </span>
+                    </>
+                  ) : (
+                    <span className={`text-5xl font-bold ${plan.highlighted ? "text-white" : "text-gray-800"}`}>
+                      Gratis
+                    </span>
+                  )}
+                  <span className={`${plan.highlighted ? "text-blue-100" : "text-gray-500"}`}>/mes</span>
+                </div>
+
+                {Array.isArray(plan.features) && plan.features.length > 0 && (
+                  <ul className={`space-y-4 mb-8 ${plan.highlighted ? "text-white" : "text-gray-600"}`}>
+                    {plan.features.map((f: string, i: number) => (
+                      <li key={i} className="flex items-center">
+                        <svg className={`w-5 h-5 mr-3 shrink-0 ${plan.highlighted ? "text-white" : "text-green-500"}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                        </svg>
+                        {f}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+
+                <a
+                  href={isFree ? "/auth" : "/auth"}
+                  className={`block w-full py-3 rounded-lg font-semibold text-center transition ${
+                    plan.highlighted
+                      ? "bg-white text-blue-600 hover:shadow-lg"
+                      : isFree
+                        ? "bg-gray-100 text-gray-800 hover:bg-gray-200"
+                        : "bg-gradient-to-r from-blue-600 to-purple-600 text-white hover:shadow-lg"
+                  }`}
+                >
+                  {isFree ? "Comecar Gratis" : "Assinar Pro"}
+                </a>
+              </div>
+            );
+          })}
         </div>
       </section>
 
@@ -278,15 +251,15 @@ export default function Home() {
       <section className="container mx-auto px-4 py-20">
         <div className="bg-gradient-to-br from-blue-600 to-purple-600 rounded-3xl p-12 md:p-20 text-center text-white">
           <h2 className="text-4xl md:text-5xl font-bold mb-6">
-            Pronto para transformar seus orçamentos?
+            Pronto para transformar seus orcamentos?
           </h2>
           <p className="text-xl mb-8 max-w-2xl mx-auto opacity-90">
-            Junte-se a centenas de empresários que já estão criando orçamentos profissionais com Ostrion.
+            Junte-se a centenas de empresarios que ja estao criando orcamentos profissionais com Ostrion.
           </p>
           <a href="/auth" className="inline-block px-8 py-4 bg-white text-blue-600 rounded-lg text-lg font-semibold hover:shadow-2xl transition">
             Acessar Plataforma
           </a>
-          <p className="mt-4 text-sm opacity-75">Não precisa cartão de crédito • Cancele quando quiser</p>
+          <p className="mt-4 text-sm opacity-75">Nao precisa cartao de credito &bull; Cancele quando quiser</p>
         </div>
       </section>
 
@@ -301,15 +274,15 @@ export default function Home() {
               <span className="text-xl font-bold">Ostrion</span>
             </div>
             <p className="text-gray-600 text-sm">
-              Simplificando a criação de orçamentos profissionais.
+              Simplificando a criacao de orcamentos profissionais.
             </p>
           </div>
           <div>
             <h4 className="font-bold mb-4">Produto</h4>
             <ul className="space-y-2 text-gray-600 text-sm">
-              <li><a href="#" className="hover:text-blue-600">Recursos</a></li>
-              <li><a href="#" className="hover:text-blue-600">Preços</a></li>
-              <li><a href="#" className="hover:text-blue-600">Integrações</a></li>
+              <li><a href="#recursos" className="hover:text-blue-600">Recursos</a></li>
+              <li><a href="#planos" className="hover:text-blue-600">Precos</a></li>
+              <li><a href="mailto:suporte@ostrion.com.br" className="hover:text-blue-600">Suporte</a></li>
             </ul>
           </div>
           <div>
@@ -317,7 +290,7 @@ export default function Home() {
             <ul className="space-y-2 text-gray-600 text-sm">
               <li><a href="#" className="hover:text-blue-600">Sobre</a></li>
               <li><a href="#" className="hover:text-blue-600">Blog</a></li>
-              <li><a href="#" className="hover:text-blue-600">Contato</a></li>
+              <li><a href="mailto:suporte@ostrion.com.br" className="hover:text-blue-600">Contato</a></li>
             </ul>
           </div>
           <div>
@@ -325,12 +298,12 @@ export default function Home() {
             <ul className="space-y-2 text-gray-600 text-sm">
               <li><a href="#" className="hover:text-blue-600">Privacidade</a></li>
               <li><a href="#" className="hover:text-blue-600">Termos</a></li>
-              <li><a href="#" className="hover:text-blue-600">Segurança</a></li>
+              <li><a href="#" className="hover:text-blue-600">Seguranca</a></li>
             </ul>
           </div>
         </div>
         <div className="mt-12 pt-8 border-t text-center text-gray-600 text-sm">
-          <p>© 2025 Ostrion. Todos os direitos reservados.</p>
+          <p>&copy; 2025 Ostrion. Todos os direitos reservados.</p>
         </div>
       </footer>
     </div>
