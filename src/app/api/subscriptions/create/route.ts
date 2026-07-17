@@ -27,9 +27,7 @@ export async function POST(request: Request) {
 
     if (!company) return NextResponse.json({ error: "Empresa nao encontrada" }, { status: 400 });
 
-    const isSandbox = (process.env.MERCADOPAGO_ACCESS_TOKEN || "").startsWith("TEST-") || process.env.MERCADOPAGO_SANDBOX_BYPASS === "true";
-
-    if (isSandbox) {
+    if (process.env.MERCADOPAGO_SANDBOX_BYPASS === "true") {
       await admin.from("subscriptions").delete().eq("company_id", company.id);
       const { error: subError } = await admin.from("subscriptions").insert({
         company_id: company.id,
@@ -42,6 +40,8 @@ export async function POST(request: Request) {
       return NextResponse.json({ sandbox_bypass: true, success: true });
     }
 
+    const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
+
     const response = await fetch("https://api.mercadopago.com/preapproval", {
       method: "POST",
       headers: {
@@ -49,7 +49,7 @@ export async function POST(request: Request) {
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        reason: `Assinatura ${plan.name}`,
+        reason: `Assinatura ${plan.name} - Ostrion`,
         auto_recurring: {
           frequency: 1,
           frequency_type: "months",
@@ -57,7 +57,7 @@ export async function POST(request: Request) {
           currency_id: "BRL",
         },
         payer_email: user.email,
-        back_url: `${process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000"}/dashboard/planos/confirmacao`,
+        back_url: `${siteUrl}/dashboard/planos`,
         status: "pending",
       }),
     });
@@ -68,6 +68,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: preapproval.message || "Erro no Mercado Pago" }, { status: 400 });
     }
 
+    await admin.from("subscriptions").delete().eq("company_id", company.id).eq("status", "pending");
     const { error: subError } = await admin
       .from("subscriptions")
       .insert({

@@ -10,37 +10,64 @@ export default function PlanosPage() {
   const [subscription, setSubscription] = useState<Subscription | null>(null);
   const [selectedPlan, setSelectedPlan] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [confirming, setConfirming] = useState(false);
+
+  async function load() {
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return;
+
+    const { data: company } = await supabase
+      .from("companies")
+      .select("id")
+      .eq("owner_id", user.id)
+      .single();
+
+    const [planResult, subResult] = await Promise.all([
+      supabase.from("plans").select("*").order("price"),
+      company
+        ? supabase.from("subscriptions").select("*").eq("company_id", company.id).eq("status", "active").maybeSingle()
+        : Promise.resolve({ data: null }),
+    ]);
+
+    setPlans(planResult.data || []);
+    setSubscription(subResult.data);
+    setSelectedPlan(subResult.data?.plan_id || null);
+    setLoading(false);
+  }
 
   useEffect(() => {
-    async function load() {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return;
+    async function init() {
+      // Detectar retorno do checkout do Mercado Pago
+      const params = new URLSearchParams(window.location.search);
+      const paymentId = params.get("payment_id") || params.get("collection_id");
+      const status = params.get("status") || params.get("collection_status");
 
-      const { data: company } = await supabase
-        .from("companies")
-        .select("id")
-        .eq("owner_id", user.id)
-        .single();
+      if (paymentId && status === "approved") {
+        setConfirming(true);
+        try {
+          await fetch("/api/subscriptions/confirm", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ payment_id: paymentId }),
+          });
+        } catch {
+          // ignora
+        }
+        // Limpar params da URL
+        window.history.replaceState({}, "", "/dashboard/planos");
+        setConfirming(false);
+      }
 
-      const [planResult, subResult] = await Promise.all([
-        supabase.from("plans").select("*").order("price"),
-        company
-          ? supabase.from("subscriptions").select("*").eq("company_id", company.id).eq("status", "active").maybeSingle()
-          : Promise.resolve({ data: null }),
-      ]);
-
-      setPlans(planResult.data || []);
-      setSubscription(subResult.data);
-      setSelectedPlan(subResult.data?.plan_id || null);
-      setLoading(false);
+      await load();
     }
-    load();
+    init();
   }, []);
 
-  if (loading) {
+  if (loading || confirming) {
     return (
       <div className="text-center py-16">
         <div className="w-8 h-8 border-4 border-blue-600 border-t-transparent rounded-full animate-spin mx-auto" />
+        {confirming && <p className="text-gray-500 mt-4">Confirmando pagamento...</p>}
       </div>
     );
   }

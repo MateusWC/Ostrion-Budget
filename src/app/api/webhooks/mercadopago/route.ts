@@ -14,7 +14,6 @@ export async function POST(request: Request) {
     const admin = createAdminClient();
 
     if (topic === "subscription_preapproval" || topic === "preapproval") {
-      // Buscar detalhes da notificacao no Mercado Pago
       const mpResponse = await fetch(
         `https://api.mercadopago.com/preapproval/${id}`,
         {
@@ -30,7 +29,6 @@ export async function POST(request: Request) {
 
       const preapproval = await mpResponse.json();
 
-      // Atualizar subscription no banco
       const statusMap: Record<string, string> = {
         authorized: "active",
         pending: "pending",
@@ -76,7 +74,7 @@ export async function POST(request: Request) {
         const { data: subscription } = await admin
           .from("subscriptions")
           .select("id, company_id")
-          .eq("mercadopago_preapproval_id", payment.order?.id || payment.metadata?.preapproval_id)
+          .eq("mercadopago_preapproval_id", payment.preapproval_id || payment.order?.id)
           .maybeSingle();
 
         if (subscription) {
