@@ -12,6 +12,7 @@ export default function PlanosPage() {
   const [emailModal, setEmailModal] = useState<{ planId: string; planName: string } | null>(null);
   const [payerEmail, setPayerEmail] = useState("");
   const [subscribing, setSubscribing] = useState(false);
+  const [showCancelModal, setShowCancelModal] = useState(false);
 
   async function load() {
     const { data: { user } } = await supabase.auth.getUser();
@@ -113,17 +114,6 @@ export default function PlanosPage() {
           const isPro = plan.name === "Pro";
           const isFree = plan.name === "Gratuito";
 
-          const handleAction = async () => {
-            if (isCurrent) return;
-            const res = await fetch("/api/subscriptions/cancel", { method: "POST" });
-            const data = await res.json();
-            if (data.success || data.sandbox_bypass) {
-              window.location.reload();
-            } else {
-              alert("Erro ao cancelar: " + (data.error || "Tente novamente"));
-            }
-          };
-
           return (
             <div
               key={plan.id}
@@ -182,7 +172,7 @@ export default function PlanosPage() {
                 </button>
               ) : (
                 <button
-                  onClick={() => isFree ? handleAction() : setEmailModal({ planId: plan.id, planName: plan.name })}
+                  onClick={() => isFree ? setShowCancelModal(true) : setEmailModal({ planId: plan.id, planName: plan.name })}
                   className={`w-full py-3 rounded-lg font-semibold text-sm transition ${
                     isFree
                       ? "bg-gray-100 text-gray-600 hover:bg-gray-200"
@@ -255,6 +245,42 @@ export default function PlanosPage() {
                 )}
                 {subscribing ? "Redirecionando..." : "Confirmar"}
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showCancelModal && (
+        <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4" onClick={() => setShowCancelModal(false)}>
+          <div className="bg-white rounded-2xl shadow-2xl p-6 w-full max-w-sm" onClick={(e) => e.stopPropagation()}>
+            <div className="w-14 h-14 bg-amber-100 rounded-full flex items-center justify-center mx-auto mb-4">
+              <svg className="w-7 h-7 text-amber-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L4.082 16.5c-.77.833.192 2.5 1.732 2.5z" />
+              </svg>
+            </div>
+            <h3 className="text-lg font-bold text-gray-800 mb-2 text-center">Atencao</h3>
+            <p className="text-sm text-gray-500 mb-2">
+              Para cancelar sua assinatura, voce precisa fazer isso diretamente no Mercado Pago.
+              Cancelar apenas no nosso site nao interrompe a cobranca.
+            </p>
+            <p className="text-sm text-gray-500 mb-6">
+              Clique no botao abaixo para acessar a pagina de assinaturas do Mercado Pago.
+            </p>
+            <div className="flex gap-3">
+              <button
+                onClick={() => setShowCancelModal(false)}
+                className="flex-1 py-2.5 border-2 border-gray-200 text-gray-600 rounded-lg font-semibold text-sm hover:bg-gray-50 transition"
+              >
+                Fechar
+              </button>
+              <a
+                href="https://www.mercadopago.com.br/subscriptions"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex-1 py-2.5 bg-gradient-to-r from-blue-600 to-purple-600 text-white rounded-lg font-semibold text-sm hover:shadow-lg transition text-center"
+              >
+                Ir para Mercado Pago
+              </a>
             </div>
           </div>
         </div>
