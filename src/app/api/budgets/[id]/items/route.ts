@@ -1,6 +1,25 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 
+async function verifyBudgetOwnership(supabase: Awaited<ReturnType<typeof createClient>>, budgetId: string, userId: string) {
+  const { data: company } = await supabase
+    .from("companies")
+    .select("id")
+    .eq("owner_id", userId)
+    .single();
+
+  if (!company) return null;
+
+  const { data: budget } = await supabase
+    .from("budgets")
+    .select("id")
+    .eq("id", budgetId)
+    .eq("company_id", company.id)
+    .single();
+
+  return budget ? company.id : null;
+}
+
 export async function POST(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
@@ -10,17 +29,18 @@ export async function POST(
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const { id } = await params;
-  const body = await request.json();
+  const companyId = await verifyBudgetOwnership(supabase, id, user.id);
+  if (!companyId) return NextResponse.json({ error: "Budget not found" }, { status: 404 });
 
-  // body pode ser um array ou um objeto unico
+  const body = await request.json();
   const items = Array.isArray(body) ? body : [body];
 
   const insertData = items.map((item: Record<string, unknown>, index: number) => ({
     budget_id: id,
-    description: item.description,
-    quantity: item.quantity,
-    unit_price: item.unit_price,
-    total: item.total,
+    description: String(item.description || ""),
+    quantity: Number(item.quantity) || 0,
+    unit_price: Number(item.unit_price) || 0,
+    total: Number(item.total) || 0,
     order_index: item.order_index ?? index,
   }));
 
@@ -43,19 +63,21 @@ export async function PUT(
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const { id } = await params;
+  const companyId = await verifyBudgetOwnership(supabase, id, user.id);
+  if (!companyId) return NextResponse.json({ error: "Budget not found" }, { status: 404 });
+
   const body = await request.json();
 
-  // Deletar itens existentes e recriar (estrategia de replace)
   await supabase.from("budget_items").delete().eq("budget_id", id);
 
   const items = body.items || [];
   if (items.length > 0) {
     const insertData = items.map((item: Record<string, unknown>, index: number) => ({
       budget_id: id,
-      description: item.description,
-      quantity: item.quantity,
-      unit_price: item.unit_price,
-      total: item.total,
+      description: String(item.description || ""),
+      quantity: Number(item.quantity) || 0,
+      unit_price: Number(item.unit_price) || 0,
+      total: Number(item.total) || 0,
       order_index: index,
     }));
 

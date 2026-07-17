@@ -1,13 +1,14 @@
 import { NextResponse } from "next/server";
-import { createClient } from "@supabase/supabase-js";
+import { createClient } from "@/lib/supabase/server";
+import { createClient as createAdminClient } from "@supabase/supabase-js";
 
 function friendlyError(error: { code?: string; message: string }): string {
   switch (error.code) {
-    case "23503": // foreign_key_violation
+    case "23503":
       return "Usuario nao encontrado. Tente se cadastrar novamente.";
-    case "23505": // unique_violation
+    case "23505":
       return "Ja existe uma empresa cadastrada para este usuario.";
-    case "23514": // check_violation
+    case "23514":
       return "Dados invalidos fornecidos.";
     default:
       return "Nao foi possivel concluir o cadastro da empresa. Tente novamente em alguns instantes.";
@@ -16,37 +17,38 @@ function friendlyError(error: { code?: string; message: string }): string {
 
 export async function POST(request: Request) {
   try {
-    const { user_id, full_name } = await request.json();
+    const supabase = await createClient();
+    const { data: { user } } = await supabase.auth.getUser();
 
-    if (!user_id) {
-      return NextResponse.json({ error: "Dados de cadastro incompletos." }, { status: 400 });
+    if (!user) {
+      return NextResponse.json({ error: "Nao autorizado. Faca login primeiro." }, { status: 401 });
     }
 
-    const adminClient = createClient(
+    const { full_name } = await request.json();
+
+    const adminClient = createAdminClient(
       process.env.NEXT_PUBLIC_SUPABASE_URL!,
       process.env.SUPABASE_SERVICE_ROLE_KEY!,
       { auth: { autoRefreshToken: false, persistSession: false } }
     );
 
-    // Verificar se ja tem empresa
     const { data: existing } = await adminClient
       .from("companies")
       .select("id")
-      .eq("owner_id", user_id)
+      .eq("owner_id", user.id)
       .maybeSingle();
 
     if (existing) {
       return NextResponse.json({ id: existing.id, created: false });
     }
 
-    // Criar empresa (com retry em caso de atraso de replicacao do auth.users)
     const companyName = full_name ? `Empresa de ${full_name}` : "Minha Empresa";
     let lastError: { code?: string; message: string } | null = null;
 
     for (let attempt = 0; attempt < 3; attempt++) {
       const { data, error } = await adminClient
         .from("companies")
-        .insert({ owner_id: user_id, name: companyName })
+        .insert({ owner_id: user.id, name: companyName })
         .select()
         .single();
 
@@ -56,7 +58,6 @@ export async function POST(request: Request) {
 
       lastError = error;
 
-      // Se for foreign key violation, o auth.users pode ainda nao ter propagado - tenta de novo
       if (error.code === "23503" && attempt < 2) {
         await new Promise((resolve) => setTimeout(resolve, 500 * (attempt + 1)));
         continue;

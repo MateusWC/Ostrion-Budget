@@ -149,7 +149,6 @@ export default function AuthPage() {
               method: "POST",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({
-                user_id: authData.user.id,
                 full_name: formData.name,
               }),
             });

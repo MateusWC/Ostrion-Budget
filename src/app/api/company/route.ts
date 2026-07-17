@@ -23,9 +23,17 @@ export async function PUT(request: Request) {
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const body = await request.json();
+  const allowedFields = ["name", "document"];
+  const updateData: Record<string, unknown> = {};
+  for (const key of allowedFields) {
+    if (body[key] !== undefined) {
+      updateData[key] = body[key];
+    }
+  }
+
   const { data, error } = await supabase
     .from("companies")
-    .update(body)
+    .update(updateData)
     .eq("owner_id", user.id)
     .select()
     .single();

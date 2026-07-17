@@ -3,9 +3,13 @@ import { createAdminClient } from "@/lib/supabase/admin";
 
 async function verifySignature(rawBody: string, signature: string | null): Promise<boolean> {
   const secret = process.env.MERCADOPAGO_WEBHOOK_SECRET;
-  if (!secret || !signature) {
-    console.log("[MP WEBHOOK] Secret ausente ou sem assinatura — permitindo");
-    return true;
+  if (!secret) {
+    console.log("[MP WEBHOOK] MERCADOPAGO_WEBHOOK_SECRET nao configurado — rejeitando");
+    return false;
+  }
+  if (!signature) {
+    console.log("[MP WEBHOOK] Assinatura ausente no header — rejeitando");
+    return false;
   }
   try {
     const encoder = new TextEncoder();
@@ -21,7 +25,7 @@ async function verifySignature(rawBody: string, signature: string | null): Promi
     return match;
   } catch (err) {
     console.log("[MP WEBHOOK] Erro ao verificar assinatura:", err);
-    return true;
+    return false;
   }
 }
 

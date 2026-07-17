@@ -10,10 +10,20 @@ export async function GET(
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const { id } = await params;
+
+  const { data: company } = await supabase
+    .from("companies")
+    .select("id")
+    .eq("owner_id", user.id)
+    .single();
+
+  if (!company) return NextResponse.json({ error: "Company not found" }, { status: 403 });
+
   const { data, error } = await supabase
     .from("clients")
     .select("*")
     .eq("id", id)
+    .eq("company_id", company.id)
     .single();
 
   if (error) return NextResponse.json({ error: error.message }, { status: 404 });
@@ -30,11 +40,29 @@ export async function PUT(
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const { id } = await params;
+
+  const { data: company } = await supabase
+    .from("companies")
+    .select("id")
+    .eq("owner_id", user.id)
+    .single();
+
+  if (!company) return NextResponse.json({ error: "Company not found" }, { status: 403 });
+
   const body = await request.json();
+  const allowedFields = ["name", "document", "phone", "email"];
+  const updateData: Record<string, unknown> = {};
+  for (const key of allowedFields) {
+    if (body[key] !== undefined) {
+      updateData[key] = body[key];
+    }
+  }
+
   const { data, error } = await supabase
     .from("clients")
-    .update(body)
+    .update(updateData)
     .eq("id", id)
+    .eq("company_id", company.id)
     .select()
     .single();
 
@@ -52,10 +80,20 @@ export async function DELETE(
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const { id } = await params;
+
+  const { data: company } = await supabase
+    .from("companies")
+    .select("id")
+    .eq("owner_id", user.id)
+    .single();
+
+  if (!company) return NextResponse.json({ error: "Company not found" }, { status: 403 });
+
   const { error } = await supabase
     .from("clients")
     .delete()
-    .eq("id", id);
+    .eq("id", id)
+    .eq("company_id", company.id);
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
 

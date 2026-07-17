@@ -37,9 +37,17 @@ export async function POST(request: Request) {
   if (!company) return NextResponse.json({ error: "Empresa nao encontrada" }, { status: 400 });
 
   const body = await request.json();
+  const allowedFields = ["name", "document", "phone", "email"];
+  const insertData: Record<string, unknown> = { company_id: company.id };
+  for (const key of allowedFields) {
+    if (body[key] !== undefined) {
+      insertData[key] = body[key];
+    }
+  }
+
   const { data, error } = await supabase
     .from("clients")
-    .insert({ ...body, company_id: company.id })
+    .insert(insertData)
     .select()
     .single();
 
