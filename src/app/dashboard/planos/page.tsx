@@ -260,11 +260,11 @@ export default function PlanosPage() {
             </div>
             <h3 className="text-lg font-bold text-gray-800 mb-2 text-center">Atencao</h3>
             <p className="text-sm text-gray-500 mb-2">
-              Para cancelar sua assinatura, voce precisa fazer isso diretamente no Mercado Pago.
-              Cancelar apenas no nosso site nao interrompe a cobranca.
+              O cancelamento da assinatura e feito diretamente no Mercado Pago.
+              Ao cancelar, seu plano voltara para Gratuito automaticamente.
             </p>
             <p className="text-sm text-gray-500 mb-6">
-              Clique no botao abaixo para acessar a pagina de assinaturas do Mercado Pago.
+              Clique abaixo para acessar suas assinaturas no Mercado Pago.
             </p>
             <div className="flex gap-3">
               <button
