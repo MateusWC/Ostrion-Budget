@@ -363,6 +363,13 @@ export default function ViewOrcamentoPage() {
               </div>
             </div>
 
+            <div className="bg-green-50 border border-green-200 rounded-xl p-3 text-sm flex items-center justify-between">
+              <span className="text-green-800 font-medium">Codigo de Seguranca</span>
+              <span className="text-lg font-mono font-bold text-green-700 tracking-widest">
+                {budget.acceptance_code || "----"}
+              </span>
+            </div>
+
             <a
               href={`https://wa.me/?text=${encodeURIComponent(`Confira esse orcamento: ${typeof window !== "undefined" ? window.location.origin : ""}/o/${budget.public_token}\n\nCodigo de seguranca para Aceitar: ${budget.acceptance_code || "----"}`)}`}
               target="_blank"
