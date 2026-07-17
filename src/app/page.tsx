@@ -19,9 +19,9 @@ export default function Home() {
             <a href="#contato" className="text-gray-600 hover:text-blue-600 transition">
               Contato
             </a>
-            <a href="/auth" className="px-6 py-2 bg-gradient-to-r from-blue-600 to-purple-600 text-white rounded-lg hover:shadow-lg transition">
-              Login
-            </a>
+             <a href="/auth?mode=login" className="px-6 py-2 bg-gradient-to-r from-blue-600 to-purple-600 text-white rounded-lg hover:shadow-lg transition">
+               Login
+             </a>
           </div>
         </nav>
       </header>
@@ -41,12 +41,12 @@ export default function Home() {
             A plataforma completa para empresários criarem, gerenciarem e compartilharem orçamentos com seus clientes.
             Simples, rápido e profissional.
           </p>
-          <div className="flex flex-col sm:flex-row gap-4 justify-center">
+           <div className="flex flex-col sm:flex-row gap-4 justify-center">
             <a href="/auth" className="px-8 py-4 bg-gradient-to-r from-blue-600 to-purple-600 text-white rounded-lg text-lg font-semibold hover:shadow-xl transition text-center">
-              Login
+              Comece agora
             </a>
             <a href="/demo" className="px-8 py-4 bg-white text-gray-800 rounded-lg text-lg font-semibold border-2 border-gray-200 hover:border-blue-600 transition text-center">
-              Ver Demonstração
+              Ver Demonstracao
             </a>
           </div>
         </div>

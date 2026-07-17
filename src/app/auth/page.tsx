@@ -22,15 +22,19 @@ export default function AuthPage() {
   const [forgotEmail, setForgotEmail] = useState("");
   const [newPassword, setNewPassword] = useState("");
 
-  // Detectar fluxo de recuperacao de senha
-  useEffect(() => {
-    const hash = window.location.hash;
-    if (hash && hash.includes("type=recovery")) {
-      setRecoveryMode(true);
-      // Limpar hash da URL sem recarregar
-      window.history.replaceState(null, "", window.location.pathname);
-    }
-  }, []);
+    // Detectar fluxo de recuperacao de senha
+    useEffect(() => {
+      const hash = window.location.hash;
+      if (hash && hash.includes("type=recovery")) {
+        setRecoveryMode(true);
+        // Limpar hash da URL sem recarregar
+        window.history.replaceState(null, "", window.location.pathname);
+      }
+      const params = new URLSearchParams(window.location.search);
+      if (params.get("mode") === "login") {
+        setIsLogin(true);
+      }
+    }, []);
 
   const clearFields = () => {
     setFormData({ name: "", email: "", password: "", confirmPassword: "" });
