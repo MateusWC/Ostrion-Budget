@@ -13,6 +13,7 @@ export default function PlanosPage() {
   const [payerEmail, setPayerEmail] = useState("");
   const [subscribing, setSubscribing] = useState(false);
   const [showCancelModal, setShowCancelModal] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
 
   async function load() {
     const { data: { user } } = await supabase.auth.getUser();
@@ -253,34 +254,50 @@ export default function PlanosPage() {
       {showCancelModal && (
         <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4" onClick={() => setShowCancelModal(false)}>
           <div className="bg-white rounded-2xl shadow-2xl p-6 w-full max-w-sm" onClick={(e) => e.stopPropagation()}>
-            <div className="w-14 h-14 bg-amber-100 rounded-full flex items-center justify-center mx-auto mb-4">
-              <svg className="w-7 h-7 text-amber-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L4.082 16.5c-.77.833.192 2.5 1.732 2.5z" />
-              </svg>
-            </div>
-            <h3 className="text-lg font-bold text-gray-800 mb-2 text-center">Atencao</h3>
+            <h3 className="text-lg font-bold text-gray-800 mb-2">Cancelar assinatura</h3>
             <p className="text-sm text-gray-500 mb-2">
-              O cancelamento da assinatura e feito diretamente no Mercado Pago.
-              Ao cancelar, seu plano voltara para Gratuito automaticamente.
+              Ao cancelar sua assinatura do plano Pro, seu plano voltara para Gratuito.
+              Voce perdera o acesso a clientes salvos e orcamentos ilimitados.
             </p>
             <p className="text-sm text-gray-500 mb-6">
-              Clique abaixo para acessar suas assinaturas no Mercado Pago.
+              Deseja realmente cancelar?
             </p>
             <div className="flex gap-3">
               <button
                 onClick={() => setShowCancelModal(false)}
-                className="flex-1 py-2.5 border-2 border-gray-200 text-gray-600 rounded-lg font-semibold text-sm hover:bg-gray-50 transition"
+                disabled={cancelling}
+                className="flex-1 py-2.5 border-2 border-gray-200 text-gray-600 rounded-lg font-semibold text-sm hover:bg-gray-50 transition disabled:opacity-40"
               >
-                Fechar
+                Voltar
               </button>
-              <a
-                href="https://www.mercadopago.com.br/subscriptions"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex-1 py-2.5 bg-gradient-to-r from-blue-600 to-purple-600 text-white rounded-lg font-semibold text-sm hover:shadow-lg transition text-center"
+              <button
+                disabled={cancelling}
+                onClick={async () => {
+                  setCancelling(true);
+                  try {
+                    const res = await fetch("/api/subscriptions/cancel", { method: "POST" });
+                    const data = await res.json();
+                    if (data.success || data.sandbox_bypass) {
+                      window.location.reload();
+                    } else {
+                      alert("Erro ao cancelar: " + (data.error || "Tente novamente"));
+                      setCancelling(false);
+                    }
+                  } catch {
+                    alert("Erro ao conectar. Tente novamente.");
+                    setCancelling(false);
+                  }
+                }}
+                className="flex-1 py-2.5 bg-red-600 text-white rounded-lg font-semibold text-sm hover:bg-red-700 transition disabled:opacity-60 flex items-center justify-center gap-2"
               >
-                Ir para Mercado Pago
-              </a>
+                {cancelling && (
+                  <svg className="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
+                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+                  </svg>
+                )}
+                {cancelling ? "Cancelando..." : "Sim, cancelar"}
+              </button>
             </div>
           </div>
         </div>
