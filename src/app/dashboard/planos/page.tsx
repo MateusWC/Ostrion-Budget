@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import Link from "next/link";
 import { supabase } from "@/lib/supabase";
 import type { Plan, Subscription } from "@/types";
 
@@ -94,17 +93,14 @@ export default function PlanosPage() {
           </div>
           <div className="text-right">
             {subscription ? (
-              <>
-                <p className="text-sm text-blue-100 mb-2">Assinatura ativa</p>
-                <Link
-                  href="/dashboard/assinatura"
-                  className="px-4 py-2 bg-white/20 text-white text-sm rounded-lg hover:bg-white/30 transition"
-                >
-                  Gerenciar
-                </Link>
-              </>
+              <p className="text-sm text-blue-100">
+                {subscription.status === "active" ? "Ativa" : subscription.status}
+                {subscription.current_period_end && (
+                  <> &middot; ate {new Date(subscription.current_period_end).toLocaleDateString("pt-BR")}</>
+                )}
+              </p>
             ) : (
-              <p className="text-sm text-blue-200">Sem assinatura</p>
+              <p className="text-sm text-blue-200">Plano gratuito</p>
             )}
           </div>
         </div>
