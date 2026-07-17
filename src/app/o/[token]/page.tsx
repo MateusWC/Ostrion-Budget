@@ -13,15 +13,31 @@ export default function PublicOrcamentoPage() {
   const [items, setItems] = useState<BudgetItem[]>([]);
   const [company, setCompany] = useState<Company | null>(null);
   const [loading, setLoading] = useState(true);
+  const [showAcceptModal, setShowAcceptModal] = useState(false);
+  const [acceptCode, setAcceptCode] = useState("");
+  const [acceptError, setAcceptError] = useState("");
+  const [accepting, setAccepting] = useState(false);
 
   async function acceptBudget() {
     if (!budget) return;
+    if (acceptCode !== budget.acceptance_code) {
+      setAcceptError("Codigo de seguranca incorreto.");
+      return;
+    }
+    setAccepting(true);
+    setAcceptError("");
     const { error } = await supabase
       .from("budgets")
       .update({ status: "accepted", updated_at: new Date().toISOString() })
       .eq("id", budget.id);
 
-    if (!error) setBudget({ ...budget, status: "accepted" });
+    if (!error) {
+      setBudget({ ...budget, status: "accepted" });
+      setShowAcceptModal(false);
+    } else {
+      setAcceptError("Erro ao aceitar. Tente novamente.");
+    }
+    setAccepting(false);
   }
 
   useEffect(() => {
@@ -243,7 +259,7 @@ export default function PublicOrcamentoPage() {
         {budget.status === "sent" && (
           <div className="flex flex-col sm:flex-row gap-3 justify-center">
             <button
-              onClick={acceptBudget}
+              onClick={() => { setShowAcceptModal(true); setAcceptCode(""); setAcceptError(""); }}
               className="px-8 py-3 bg-green-600 text-white rounded-lg font-semibold hover:bg-green-700 transition flex items-center justify-center gap-2"
             ><svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
@@ -262,6 +278,47 @@ export default function PublicOrcamentoPage() {
           </div>
         )}
       </div>
+
+      {showAcceptModal && (
+        <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4" onClick={() => setShowAcceptModal(false)}>
+          <div className="bg-white rounded-2xl shadow-2xl p-6 w-full max-w-sm" onClick={(e) => e.stopPropagation()}>
+            <h3 className="text-lg font-bold text-gray-800 mb-2">Aceitar Orcamento</h3>
+            <p className="text-sm text-gray-500 mb-4">
+              Para aceitar o orcamento, insira o codigo de seguranca de 4 digitos fornecido pelo prestador.
+            </p>
+            <input
+              type="text"
+              inputMode="numeric"
+              maxLength={4}
+              placeholder="0000"
+              value={acceptCode}
+              onChange={(e) => { setAcceptCode(e.target.value.replace(/\D/g, "").slice(0, 4)); setAcceptError(""); }}
+              onKeyDown={(e) => { if (e.key === "Enter") acceptBudget(); }}
+              className="w-full px-4 py-3 border-2 border-gray-200 rounded-lg text-center text-2xl tracking-widest font-mono focus:border-blue-600 focus:outline-none mb-2"
+              autoFocus
+            />
+            {acceptError && (
+              <p className="text-sm text-red-600 mb-3">{acceptError}</p>
+            )}
+            <div className="flex gap-3">
+              <button
+                onClick={() => setShowAcceptModal(false)}
+                disabled={accepting}
+                className="flex-1 py-2.5 border-2 border-gray-200 text-gray-600 rounded-lg font-semibold text-sm hover:bg-gray-50 transition disabled:opacity-40"
+              >
+                Cancelar
+              </button>
+              <button
+                onClick={acceptBudget}
+                disabled={accepting || acceptCode.length !== 4}
+                className="flex-1 py-2.5 bg-green-600 text-white rounded-lg font-semibold text-sm hover:bg-green-700 transition disabled:opacity-40 flex items-center justify-center gap-2"
+              >
+                {accepting ? "Verificando..." : "Confirmar"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
         {/* Footer */}
         <p className="text-center text-sm text-gray-400 mt-8">

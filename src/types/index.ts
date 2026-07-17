@@ -9,6 +9,7 @@ export interface Budget {
   status: "draft" | "sent" | "accepted" | "rejected";
   total: number;
   public_token: string | null;
+  acceptance_code: string | null;
   valid_until: string | null;
   payment_terms: string | null;
   created_at: string;

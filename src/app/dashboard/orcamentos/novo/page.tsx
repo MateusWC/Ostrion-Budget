@@ -226,6 +226,7 @@ function NovoOrcamentoContent() {
 
       if (status === "sent") {
         budgetPayload.public_token = crypto.randomUUID();
+        budgetPayload.acceptance_code = String(Math.floor(1000 + Math.random() * 9000));
       }
 
       let budgetId = editId;
