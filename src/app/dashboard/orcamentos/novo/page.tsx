@@ -47,6 +47,7 @@ function NovoOrcamentoContent() {
   const [companyId, setCompanyId] = useState("");
   const [isFreePlan, setIsFreePlan] = useState(false);
   const [monthlyCount, setMonthlyCount] = useState(0);
+  const [showLimitModal, setShowLimitModal] = useState(false);
 
   useEffect(() => {
     async function load() {
@@ -184,7 +185,7 @@ function NovoOrcamentoContent() {
     setError("");
 
     if (isFreePlan && monthlyCount >= 15 && !editId) {
-      setError(`Limite de 15 orcamentos/mes atingido. Faca upgrade para criar mais.`);
+      setShowLimitModal(true);
       return;
     }
 
@@ -565,6 +566,37 @@ function NovoOrcamentoContent() {
           </Link>
         </div>
       </div>
+
+      {showLimitModal && (
+        <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4" onClick={() => setShowLimitModal(false)}>
+          <div className="bg-white rounded-2xl shadow-2xl p-6 w-full max-w-sm text-center" onClick={(e) => e.stopPropagation()}>
+            <div className="w-14 h-14 bg-amber-100 rounded-full flex items-center justify-center mx-auto mb-4">
+              <svg className="w-7 h-7 text-amber-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+            </div>
+            <h3 className="text-lg font-bold text-gray-800 mb-2">Limite Atingido</h3>
+            <p className="text-sm text-gray-500 mb-6">
+              Voce atingiu o limite de <strong>15 orcamentos este mes</strong> no plano Gratuito. 
+              Faca upgrade para o plano Pro e crie orcamentos ilimitados.
+            </p>
+            <div className="flex gap-3">
+              <button
+                onClick={() => setShowLimitModal(false)}
+                className="flex-1 py-2.5 border-2 border-gray-200 text-gray-600 rounded-lg font-semibold text-sm hover:bg-gray-50 transition"
+              >
+                Fechar
+              </button>
+              <Link
+                href="/dashboard/planos"
+                className="flex-1 py-2.5 bg-gradient-to-r from-blue-600 to-purple-600 text-white rounded-lg font-semibold text-sm hover:shadow-lg transition text-center"
+              >
+                Fazer Upgrade
+              </Link>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
