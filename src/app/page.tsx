@@ -296,9 +296,9 @@ export default async function Home() {
           <div>
             <h4 className="font-bold mb-4">Legal</h4>
             <ul className="space-y-2 text-gray-600 text-sm">
-              <li><a href="#" className="hover:text-blue-600">Privacidade</a></li>
-              <li><a href="#" className="hover:text-blue-600">Termos</a></li>
-              <li><a href="#" className="hover:text-blue-600">Seguranca</a></li>
+              <li><a href="/legal" className="hover:text-blue-600">Privacidade</a></li>
+              <li><a href="/legal" className="hover:text-blue-600">Termos</a></li>
+              <li><a href="/legal" className="hover:text-blue-600">Seguranca</a></li>
             </ul>
           </div>
         </div>
