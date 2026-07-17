@@ -1,6 +1,10 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 
+export async function GET() {
+  return NextResponse.json({ ok: true, time: new Date().toISOString() });
+}
+
 export async function POST(request: Request) {
   try {
     const body = await request.json();
