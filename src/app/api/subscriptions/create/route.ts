@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
+import { sendSubscriptionThankYou } from "@/lib/email";
 
 export async function POST(request: Request) {
   try {
@@ -37,6 +38,7 @@ export async function POST(request: Request) {
         current_period_start: new Date().toISOString(),
       });
       if (subError) throw subError;
+      sendSubscriptionThankYou(user.email!, user.user_metadata?.full_name || "Usuario");
       return NextResponse.json({ sandbox_bypass: true, success: true });
     }
 

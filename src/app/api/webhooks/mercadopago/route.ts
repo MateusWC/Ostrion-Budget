@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { sendSubscriptionThankYou } from "@/lib/email";
 
 async function verifySignature(rawBody: string, signature: string | null): Promise<boolean> {
   const secret = process.env.MERCADOPAGO_WEBHOOK_SECRET;
@@ -169,6 +170,16 @@ export async function POST(request: Request) {
                 updated_at: now.toISOString(),
               })
               .eq("id", subscription.id);
+
+            // Enviar email de agradecimento
+            const { data: company } = await admin.from("companies").select("owner_id").eq("id", subscription.company_id).single();
+            if (company?.owner_id) {
+              const { data: profile } = await admin.from("profiles").select("full_name").eq("id", company.owner_id).single();
+              const { data: authUser } = await admin.auth.admin.getUserById(company.owner_id);
+              if (authUser?.user?.email) {
+                await sendSubscriptionThankYou(authUser.user.email, profile?.full_name || "Usuario");
+              }
+            }
           }
         }
       }
