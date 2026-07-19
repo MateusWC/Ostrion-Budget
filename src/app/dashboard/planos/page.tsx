@@ -28,12 +28,29 @@ export default function PlanosPage() {
     const [planResult, subResult] = await Promise.all([
       supabase.from("plans").select("*").order("price"),
       company
-        ? supabase.from("subscriptions").select("*").eq("company_id", company.id).eq("status", "active").maybeSingle()
+        ? supabase.from("subscriptions")
+            .select("*")
+            .eq("company_id", company.id)
+            .order("created_at", { ascending: false })
+            .limit(1)
+            .maybeSingle()
         : Promise.resolve({ data: null }),
     ]);
 
+    // Filtra: so considera se status=active OU (cancelled com periodo ainda valido)
+    const rawSub = subResult.data as Subscription | null;
+    let activeSub: Subscription | null = null;
+    if (rawSub) {
+      if (rawSub.status === "active") {
+        activeSub = rawSub;
+      } else if (rawSub.status === "cancelled" && rawSub.current_period_end) {
+        const stillValid = new Date(rawSub.current_period_end).getTime() > Date.now();
+        if (stillValid) activeSub = rawSub;
+      }
+    }
+
     setPlans(planResult.data || []);
-    setSubscription(subResult.data);
+    setSubscription(activeSub);
     setLoading(false);
   }
 
@@ -96,9 +113,13 @@ export default function PlanosPage() {
           <div className="text-right">
             {subscription ? (
               <p className="text-sm text-blue-100">
-                {subscription.status === "active" ? "Ativa" : subscription.status}
-                {subscription.current_period_end && (
-                  <> &middot; ate {new Date(subscription.current_period_end).toLocaleDateString("pt-BR")}</>
+                {subscription.status === "active" ? (
+                  <>Ativa</>
+                ) : (
+                  <>Cancelada — acesso ate {new Date(subscription.current_period_end as unknown as string).toLocaleDateString("pt-BR")}</>
+                )}
+                {subscription.status === "active" && subscription.current_period_end && (
+                  <> &middot; renova em {new Date(subscription.current_period_end).toLocaleDateString("pt-BR")}</>
                 )}
               </p>
             ) : (
@@ -256,8 +277,11 @@ export default function PlanosPage() {
           <div className="bg-white rounded-2xl shadow-2xl p-6 w-full max-w-sm" onClick={(e) => e.stopPropagation()}>
             <h3 className="text-lg font-bold text-gray-800 mb-2">Cancelar assinatura</h3>
             <p className="text-sm text-gray-500 mb-2">
-              Ao cancelar sua assinatura do plano Pro, seu plano voltara para Gratuito.
-              Voce perdera o acesso a clientes salvos e orcamentos ilimitados.
+              Sua assinatura sera cancelada, mas voce <strong className="text-gray-700">continuara com acesso ao plano Pro ate o fim do periodo ja pago</strong>
+              {subscription?.current_period_end && (
+                <> (ate <strong className="text-gray-700">{new Date(subscription.current_period_end).toLocaleDateString("pt-BR")}</strong>)</>
+              )}.
+              Apos essa data, seu plano voltara para Gratuito automaticamente.
             </p>
             <p className="text-sm text-gray-500 mb-6">
               Deseja realmente cancelar?
