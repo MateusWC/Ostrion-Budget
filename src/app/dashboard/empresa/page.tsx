@@ -54,17 +54,25 @@ export default function EmpresaPage() {
     setSaving(true);
     setMessage("");
 
-    const { error } = await supabase
-      .from("companies")
-      .update({ name, document, updated_at: new Date().toISOString() })
-      .eq("id", company.id);
+    try {
+      const res = await fetch("/api/company", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name, document }),
+      });
+      const data = await res.json();
 
-    if (error) {
-      setMessage("Erro ao salvar: " + error.message);
-    } else {
-      setMessage("Alteracoes salvas com sucesso!");
-      setCompany({ ...company, name, document });
+      if (!res.ok) {
+        setMessage("Erro ao salvar: " + (data.error || "Tente novamente"));
+      } else {
+        setMessage("Alteracoes salvas com sucesso!");
+        setCompany({ ...company, name, document });
+      }
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : "Erro ao salvar";
+      setMessage(message);
     }
+
     setSaving(false);
   }
 
