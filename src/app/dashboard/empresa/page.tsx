@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { supabase } from "@/lib/supabase";
 import type { Company } from "@/types";
 
 export default function EmpresaPage() {
@@ -31,30 +30,21 @@ export default function EmpresaPage() {
 
   useEffect(() => {
     async function load() {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return;
-
-      const { data } = await supabase
-        .from("companies")
-        .select("*")
-        .eq("owner_id", user.id)
-        .single();
-
-      if (data) {
+      try {
+        const res = await fetch("/api/company");
+        if (!res.ok) return;
+        const data: Company = await res.json();
         setCompany(data);
-        setName(data.name);
+        setName(data.name ?? "");
         setDocument(data.document ?? "");
+      } catch {
+        // ignora — usuario pode preencher manualmente
       }
     }
     load();
   }, []);
 
   async function handleSave() {
-    console.log("[EMPRESA] handleSave iniciado", { company: !!company, name, document });
-    if (!company) {
-      console.log("[EMPRESA] company null — abortando");
-      return;
-    }
     setSaving(true);
     setMessage("Salvando...");
 
@@ -64,14 +54,10 @@ export default function EmpresaPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ name, document }),
       });
-      console.log("[EMPRESA] fetch response", { ok: res.ok, status: res.status });
-
-      const text = await res.text();
-      console.log("[EMPRESA] fetch text:", text.slice(0, 500));
 
       let data: { error?: string; name?: string } = {};
       try {
-        data = JSON.parse(text);
+        data = await res.json();
       } catch {
         setMessage("Erro: resposta invalida do servidor");
         setSaving(false);
@@ -82,11 +68,12 @@ export default function EmpresaPage() {
         setMessage("Erro ao salvar: " + (data.error || "Tente novamente"));
       } else {
         setMessage("Alteracoes salvas com sucesso!");
-        setCompany({ ...company, name, document });
+        if (company) {
+          setCompany({ ...company, name, document });
+        }
       }
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Erro ao salvar";
-      console.error("[EMPRESA] erro:", msg);
       setMessage("Erro: " + msg);
     }
 
