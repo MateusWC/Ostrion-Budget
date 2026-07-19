@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { sendSubscriptionThankYou } from "@/lib/email";
 
-async function verifySignature(rawBody: string, signature: string | null): Promise<boolean> {
+async function verifySignature(rawBody: string, signature: string | null, dataId: string): Promise<boolean> {
   const secret = process.env.MERCADOPAGO_WEBHOOK_SECRET;
   if (!secret) {
     console.log("[MP WEBHOOK] MERCADOPAGO_WEBHOOK_SECRET nao configurado — rejeitando");
@@ -15,14 +15,51 @@ async function verifySignature(rawBody: string, signature: string | null): Promi
   try {
     const encoder = new TextEncoder();
     const key = await crypto.subtle.importKey("raw", encoder.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+
+    // Formato v1: ts=<timestamp>,v1=<hex>
+    const v1Match = signature.match(/^ts=(\d+),v1=(.+)$/);
+    if (v1Match) {
+      const ts = v1Match[1];
+      const v1 = v1Match[2];
+      const signedPayload = `id:${dataId};ts:${ts};`;
+      const computed = new Uint8Array(await crypto.subtle.sign("HMAC", key, encoder.encode(signedPayload)));
+      const computedHex = Array.from(computed).map(b => b.toString(16).padStart(2, "0")).join("");
+
+      console.log("[MP WEBHOOK] SIGNATURE_DEBUG", {
+        format: "v1",
+        ts,
+        signedPayload,
+        expected: v1.slice(0, 20) + "...",
+        computed: computedHex.slice(0, 20) + "...",
+        match: v1.toLowerCase() === computedHex.toLowerCase(),
+      });
+
+      return v1.toLowerCase() === computedHex.toLowerCase();
+    }
+
+    // Formato hex puro: HMAC-SHA256 do body bruto
     const sigBytes = new Uint8Array(signature.match(/.{1,2}/g)!.map(b => parseInt(b, 16)));
     const computed = new Uint8Array(await crypto.subtle.sign("HMAC", key, encoder.encode(rawBody)));
+
     if (sigBytes.length !== computed.length) {
-      console.log("[MP WEBHOOK] Assinatura tamanho diferente: esperado", sigBytes.length, "recebido", computed.length);
+      console.log("[MP WEBHOOK] SIGNATURE_DEBUG", {
+        format: "hex",
+        sigBytesLen: sigBytes.length,
+        computedLen: computed.length,
+        expectedPreview: signature.slice(0, 20) + "...",
+        computedHex: Array.from(computed).map(b => b.toString(16).padStart(2, "0")).join("").slice(0, 20) + "...",
+      });
       return false;
     }
+
     const match = sigBytes.every((b, i) => b === computed[i]);
-    if (!match) console.log("[MP WEBHOOK] Assinatura nao confere");
+    console.log("[MP WEBHOOK] SIGNATURE_DEBUG", {
+      format: "hex",
+      sigBytesLen: sigBytes.length,
+      match,
+      expectedPreview: signature.slice(0, 20) + "...",
+      computedHex: Array.from(computed).map(b => b.toString(16).padStart(2, "0")).join("").slice(0, 20) + "...",
+    });
     return match;
   } catch (err) {
     console.log("[MP WEBHOOK] Erro ao verificar assinatura:", err);
@@ -67,7 +104,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ received: true });
     }
 
-    const validSignature = await verifySignature(rawBody, signature);
+    const validSignature = await verifySignature(rawBody, signature, id);
     log("SIGNATURE", { valid: validSignature });
     if (!validSignature) {
       return NextResponse.json({ received: true });
