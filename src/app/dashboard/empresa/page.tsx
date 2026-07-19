@@ -50,9 +50,13 @@ export default function EmpresaPage() {
   }, []);
 
   async function handleSave() {
-    if (!company) return;
+    console.log("[EMPRESA] handleSave iniciado", { company: !!company, name, document });
+    if (!company) {
+      console.log("[EMPRESA] company null — abortando");
+      return;
+    }
     setSaving(true);
-    setMessage("");
+    setMessage("Salvando...");
 
     try {
       const res = await fetch("/api/company", {
@@ -60,7 +64,19 @@ export default function EmpresaPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ name, document }),
       });
-      const data = await res.json();
+      console.log("[EMPRESA] fetch response", { ok: res.ok, status: res.status });
+
+      const text = await res.text();
+      console.log("[EMPRESA] fetch text:", text.slice(0, 500));
+
+      let data: { error?: string; name?: string } = {};
+      try {
+        data = JSON.parse(text);
+      } catch {
+        setMessage("Erro: resposta invalida do servidor");
+        setSaving(false);
+        return;
+      }
 
       if (!res.ok) {
         setMessage("Erro ao salvar: " + (data.error || "Tente novamente"));
@@ -69,8 +85,9 @@ export default function EmpresaPage() {
         setCompany({ ...company, name, document });
       }
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : "Erro ao salvar";
-      setMessage(message);
+      const msg = err instanceof Error ? err.message : "Erro ao salvar";
+      console.error("[EMPRESA] erro:", msg);
+      setMessage("Erro: " + msg);
     }
 
     setSaving(false);
