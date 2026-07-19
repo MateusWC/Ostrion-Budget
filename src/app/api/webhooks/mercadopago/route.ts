@@ -39,11 +39,16 @@ export async function POST(request: Request) {
   let body: Record<string, unknown> = {};
   let rawBody = "";
 
+  const log = (step: string, data: unknown) => {
+    console.log(`[MP WEBHOOK] ${step}`, JSON.stringify(data, null, 2).slice(0, 2000));
+  };
+
   try {
     rawBody = await request.text();
     const signature = request.headers.get("x-signature");
 
-    // Sempre tenta logar o payload recebido, seja qual for o formato
+    log("HEADER x-signature", signature ? `${signature.slice(0, 20)}...` : "AUSENTE");
+
     try {
       body = JSON.parse(rawBody);
     } catch {
@@ -53,35 +58,35 @@ export async function POST(request: Request) {
     const topic = (body.topic || body.type) as string | undefined;
     const id = ((body.data as Record<string, unknown>)?.id || (body.resource as string)?.split("/").pop()) as string | undefined;
 
-    console.log("[MP WEBHOOK]", JSON.stringify({ topic, id, body }, null, 2));
+    log("PAYLOAD", { topic, id, action: (body as Record<string, unknown>).action, keys: Object.keys(body) });
 
-    // Armazena SEMPRE, sem exceção, independente do tipo ou validade
     await admin.from("webhook_logs").insert({ topic: topic || "unknown", body });
 
     if (!topic || !id) {
+      log("PULO", "Sem topic ou id — ignorando");
       return NextResponse.json({ received: true });
     }
 
     const validSignature = await verifySignature(rawBody, signature);
+    log("SIGNATURE", { valid: validSignature });
     if (!validSignature) {
-      console.log("[MP WEBHOOK] Assinatura invalida — payload logado mas nao processado");
       return NextResponse.json({ received: true });
     }
 
     if (topic === "subscription_preapproval" || topic === "preapproval") {
+      log("PROCESSANDO", { type: "preapproval", id });
       const mpResponse = await fetch(
         `https://api.mercadopago.com/preapproval/${id}`,
-        {
-          headers: {
-            Authorization: `Bearer ${process.env.MERCADOPAGO_ACCESS_TOKEN}`,
-          },
-        }
+        { headers: { Authorization: `Bearer ${process.env.MERCADOPAGO_ACCESS_TOKEN}` } }
       );
 
+      log("MP_RESPONSE", { ok: mpResponse.ok, status: mpResponse.status });
+
       if (!mpResponse.ok) {
-        console.log("[MP WEBHOOK] Preapproval nao encontrado (simulacao):", id);
+        log("MP_ERRO", "Preapproval nao encontrado no MP");
       } else {
         const preapproval = await mpResponse.json();
+        log("PREAPPROVAL", { status: preapproval.status, id: preapproval.id });
 
         const statusMap: Record<string, string> = {
           authorized: "active",
@@ -107,59 +112,76 @@ export async function POST(request: Request) {
           })
           .eq("mercadopago_preapproval_id", preapproval.id);
 
-        if (error) {
-          console.error("Erro ao atualizar subscription:", error);
-        }
+        log("DB_UPDATE", { newStatus, error: error?.message || null });
       }
     }
 
     if (topic === "payment") {
+      log("PROCESSANDO", { type: "payment", id });
+
       const mpResponse = await fetch(
         `https://api.mercadopago.com/v1/payments/${id}`,
-        {
-          headers: {
-            Authorization: `Bearer ${process.env.MERCADOPAGO_ACCESS_TOKEN}`,
-          },
-        }
+        { headers: { Authorization: `Bearer ${process.env.MERCADOPAGO_ACCESS_TOKEN}` } }
       );
+
+      log("MP_RESPONSE", { ok: mpResponse.ok, status: mpResponse.status });
 
       if (mpResponse.ok) {
         const payment = await mpResponse.json();
 
-        // Buscar subscription via multiple estrategias
+        const mpSubscriptionId = payment.point_of_interaction?.transaction_data?.subscription_id;
+        const extRef = payment.external_reference;
+        const preapprovalId = payment.preapproval_id || payment.order?.id;
+
+        log("PAYMENT_DADOS", {
+          paymentId: payment.id,
+          status: payment.status,
+          amount: payment.transaction_amount,
+          external_reference: extRef,
+          mpSubscriptionId,
+          preapprovalId,
+        });
+
         let subscription: { id: string; company_id: string } | null = null;
 
-        // 1. external_reference (definido na criacao da preference)
-        let ref: { subscription_id?: string } = {};
-        try {
-          ref = JSON.parse(payment.external_reference || "{}");
-        } catch { /* ignora */ }
+        // 1. external_reference
+        if (extRef) {
+          let ref: { subscription_id?: string } = {};
+          try { ref = JSON.parse(extRef); } catch { /* ignora */ }
+          log("ESTRATEGIA_1", { ref });
+          if (ref.subscription_id) {
+            const { data } = await admin.from("subscriptions").select("id, company_id").eq("id", ref.subscription_id).maybeSingle();
+            subscription = data;
+            log("ESTRATEGIA_1_RESULT", { found: !!data });
+          }
+        } else {
+          log("ESTRATEGIA_1", { skip: "external_reference ausente" });
+        }
 
-        if (ref.subscription_id) {
-          const { data } = await admin.from("subscriptions").select("id, company_id").eq("id", ref.subscription_id).maybeSingle();
+        // 2. point_of_interaction.transaction_data.subscription_id
+        if (!subscription && mpSubscriptionId) {
+          log("ESTRATEGIA_2", { mpSubscriptionId });
+          const { data } = await admin.from("subscriptions").select("id, company_id").eq("mercadopago_preapproval_id", mpSubscriptionId).maybeSingle();
           subscription = data;
+          log("ESTRATEGIA_2_RESULT", { found: !!data });
+        } else {
+          log("ESTRATEGIA_2", { skip: mpSubscriptionId ? "ja encontrou" : "mpSubscriptionId ausente" });
         }
 
-        // 2. subscription_id dentro de point_of_interaction.transaction_data
-        if (!subscription) {
-          const mpSubscriptionId = payment.point_of_interaction?.transaction_data?.subscription_id;
-          if (mpSubscriptionId) {
-            const { data } = await admin.from("subscriptions").select("id, company_id").eq("mercadopago_preapproval_id", mpSubscriptionId).maybeSingle();
-            subscription = data;
-          }
-        }
-
-        // 3. preapproval_id direto no payment
-        if (!subscription) {
-          const preapprovalId = payment.preapproval_id || payment.order?.id;
-          if (preapprovalId) {
-            const { data } = await admin.from("subscriptions").select("id, company_id").eq("mercadopago_preapproval_id", preapprovalId).maybeSingle();
-            subscription = data;
-          }
+        // 3. preapproval_id direto
+        if (!subscription && preapprovalId) {
+          log("ESTRATEGIA_3", { preapprovalId });
+          const { data } = await admin.from("subscriptions").select("id, company_id").eq("mercadopago_preapproval_id", preapprovalId).maybeSingle();
+          subscription = data;
+          log("ESTRATEGIA_3_RESULT", { found: !!data });
+        } else {
+          log("ESTRATEGIA_3", { skip: subscription ? "ja encontrou" : "preapprovalId ausente" });
         }
 
         if (subscription) {
-          await admin.from("payments").insert({
+          log("SUBSCRIPTION_ENCONTRADA", subscription);
+
+          const { error: payError } = await admin.from("payments").insert({
             subscription_id: subscription.id,
             company_id: subscription.company_id,
             mercadopago_payment_id: payment.id?.toString(),
@@ -168,42 +190,55 @@ export async function POST(request: Request) {
             paid_at: payment.status === "approved" ? new Date().toISOString() : null,
           });
 
+          log("PAYMENT_INSERT", { error: payError?.message || null });
+
           if (payment.status === "approved") {
             const now = new Date();
             const periodEnd = new Date(now);
             periodEnd.setDate(periodEnd.getDate() + 30);
 
-            await admin
+            const { error: updError } = await admin
               .from("subscriptions")
               .update({
                 status: "active",
                 current_period_start: now.toISOString(),
                 current_period_end: periodEnd.toISOString(),
-                mercadopago_subscription_id: payment.point_of_interaction?.transaction_data?.subscription_id || payment.id?.toString(),
+                mercadopago_subscription_id: mpSubscriptionId || payment.id?.toString(),
                 updated_at: now.toISOString(),
               })
               .eq("id", subscription.id);
 
-            // Enviar email de agradecimento
+            log("SUBSCRIPTION_ATIVADA", { error: updError?.message || null, periodEnd });
+
+            // Enviar email
             const { data: company } = await admin.from("companies").select("owner_id").eq("id", subscription.company_id).single();
             if (company?.owner_id) {
               const { data: profile } = await admin.from("profiles").select("full_name").eq("id", company.owner_id).single();
               const { data: authUser } = await admin.auth.admin.getUserById(company.owner_id);
               if (authUser?.user?.email) {
                 await sendSubscriptionThankYou(authUser.user.email, profile?.full_name || "Usuario");
+                log("EMAIL_ENVIADO", { to: authUser.user.email });
               }
             }
+          } else {
+            log("PAGAMENTO_NAO_APROVADO", { status: payment.status });
           }
         } else {
-          console.log("[MP WEBHOOK] Nao foi possivel encontrar subscription para payment", id);
+          log("SUBSCRIPTION_NAO_ENCONTRADA", "Nenhuma estrategia encontrou subscription — verifique se mercadopago_preapproval_id esta salvo corretamente");
         }
+      } else {
+        log("MP_ERRO", `Status ${mpResponse.status}`);
       }
+    }
+
+    if (topic !== "payment" && topic !== "subscription_preapproval" && topic !== "preapproval") {
+      log("TOPIC_NAO_PROCESSADO", { topic });
     }
 
     return NextResponse.json({ received: true });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : "Erro interno";
-    console.error("Webhook error:", message);
+    console.error("[MP WEBHOOK] ERRO:", message, err instanceof Error ? err.stack : "");
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }
