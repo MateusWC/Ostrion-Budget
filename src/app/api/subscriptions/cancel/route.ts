@@ -17,11 +17,14 @@ export async function POST() {
 
     if (!company) return NextResponse.json({ error: "Empresa nao encontrada" }, { status: 400 });
 
+    // Busca a subscription mais recente da company (ativa OU cancelada com periodo valido)
+    // — o webhook do MP pode ter chegado antes e setado cancelled mantendo o periodo
     const { data: sub } = await supabase
       .from("subscriptions")
-      .select("mercadopago_preapproval_id")
+      .select("id, mercadopago_preapproval_id, status, current_period_end")
       .eq("company_id", company.id)
-      .eq("status", "active")
+      .order("created_at", { ascending: false })
+      .limit(1)
       .maybeSingle();
 
     if (process.env.MERCADOPAGO_SANDBOX_BYPASS === "true") {
@@ -40,11 +43,13 @@ export async function POST() {
       });
     }
 
+    // Marca como cancelled mantendo o current_period_end existente
+    // (usuario continua com acesso ate o fim do periodo ja pago)
     await admin
       .from("subscriptions")
       .update({ status: "cancelled", updated_at: new Date().toISOString() })
       .eq("company_id", company.id)
-      .eq("status", "active");
+      .eq("id", sub?.id ?? "");
 
     return NextResponse.json({ success: true });
   } catch (err: unknown) {

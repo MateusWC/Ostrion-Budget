@@ -5,12 +5,19 @@ const FREE_PLAN_ID = "8c02bd5d-8a8c-43e9-9f44-a36316ac7e15";
 export async function getCurrentPlan(companyId: string): Promise<{ name: string; isFree: boolean; planId: string | null }> {
   const { data: sub } = await supabase
     .from("subscriptions")
-    .select("plan_id")
+    .select("plan_id, status, current_period_end")
     .eq("company_id", companyId)
-    .eq("status", "active")
+    .order("created_at", { ascending: false })
+    .limit(1)
     .maybeSingle();
 
-  const planId = sub?.plan_id || null;
+  // Ativo se: status = active OU (status = cancelled com periodo ainda valido)
+  let isActive = sub?.status === "active";
+  if (sub?.status === "cancelled" && sub.current_period_end) {
+    isActive = new Date(sub.current_period_end).getTime() > Date.now();
+  }
+
+  const planId = isActive ? sub?.plan_id : null;
   const isFree = !planId || planId === FREE_PLAN_ID;
 
   return { name: isFree ? "Gratuito" : "Pago", isFree, planId };

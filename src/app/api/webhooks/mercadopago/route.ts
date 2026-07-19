@@ -162,9 +162,6 @@ export async function POST(request: Request) {
 
         const newStatus = statusMap[preapproval.status] || "pending";
 
-        // Verificar estado atual da subscription para nao desativar uma que
-        // ja foi ativada por um pagamento aprovado (preapproval pode vir como
-        // cancelled mesmo com pagamento aprovado no periodo).
         const { data: currentSub } = await admin
           .from("subscriptions")
           .select("status, current_period_end, company_id")
@@ -178,40 +175,43 @@ export async function POST(request: Request) {
         }
 
         const nowIso = new Date().toISOString();
-        const isCurrentlyActive = currentSub?.status === "active";
-        const periodStillValid = currentSub?.current_period_end
-          ? new Date(currentSub.current_period_end).getTime() > Date.now()
-          : false;
 
-        // Se ja esta ativa e o periodo cobre agora, nao sobrescreve para cancelled/past_due
-        const skipStatusDowngrade = isCurrentlyActive && periodStillValid &&
-          (newStatus === "cancelled" || newStatus === "past_due" || newStatus === "pending");
+        // Regra de cancelamento SaaS:
+        // - Se o preapproval vir "cancelled" e a subscription estava ativa com
+        //   periodo valido, marca como cancelled MAS mantem o current_period_end
+        //   existente. Assim o usuario continua com acesso ate o fim do periodo pago.
+        // - So sobrescreve current_period_start/end se o preapproval trouxer datas validas.
+        const isDowngradeToCancelled =
+          newStatus === "cancelled" && currentSub?.status === "active";
 
-        if (skipStatusDowngrade) {
-          log("PREAPPROVAL_SKIP_DOWNGRADE", {
-            currentStatus: currentSub?.status,
+        const updatePayload: Record<string, unknown> = {
+          status: newStatus,
+          mercadopago_subscription_id: preapproval.id,
+          updated_at: nowIso,
+        };
+
+        if (isDowngradeToCancelled) {
+          // Mantem o periodo existente — usuario continua com acesso ate current_period_end
+          log("PREAPPROVAL_CANCEL_KEEP_PERIOD", {
             currentPeriodEnd: currentSub?.current_period_end,
-            attemptedNewStatus: newStatus,
-            reason: "subscription ativa com periodo valido e pagamento aprovado",
+            reason: "usuario cancelou mas ainda tem periodo pago",
           });
         } else {
-          const { error } = await admin
-            .from("subscriptions")
-            .update({
-              status: newStatus,
-              current_period_start: preapproval.auto_recurring?.start_date
-                ? new Date(preapproval.auto_recurring.start_date).toISOString()
-                : undefined,
-              current_period_end: preapproval.auto_recurring?.end_date
-                ? new Date(preapproval.auto_recurring.end_date).toISOString()
-                : undefined,
-              mercadopago_subscription_id: preapproval.id,
-              updated_at: nowIso,
-            })
-            .eq("mercadopago_preapproval_id", preapproval.id);
-
-          log("DB_UPDATE", { newStatus, error: error?.message || null });
+          // Atualiza datas so se o preapproval trouxer valores validos
+          if (preapproval.auto_recurring?.start_date) {
+            updatePayload.current_period_start = new Date(preapproval.auto_recurring.start_date).toISOString();
+          }
+          if (preapproval.auto_recurring?.end_date) {
+            updatePayload.current_period_end = new Date(preapproval.auto_recurring.end_date).toISOString();
+          }
         }
+
+        const { error } = await admin
+          .from("subscriptions")
+          .update(updatePayload)
+          .eq("mercadopago_preapproval_id", preapproval.id);
+
+        log("DB_UPDATE", { newStatus, isDowngradeToCancelled, error: error?.message || null });
       }
     }
 
