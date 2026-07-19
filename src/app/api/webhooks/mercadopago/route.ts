@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { sendSubscriptionThankYou } from "@/lib/email";
 
-async function verifySignature(rawBody: string, signature: string | null, dataId: string): Promise<boolean> {
+async function verifySignature(rawBody: string, signature: string | null, dataId: string, requestId: string | null): Promise<boolean> {
   const secret = process.env.MERCADOPAGO_WEBHOOK_SECRET;
   if (!secret) {
     console.log("[MP WEBHOOK] MERCADOPAGO_WEBHOOK_SECRET nao configurado — rejeitando");
@@ -21,13 +21,23 @@ async function verifySignature(rawBody: string, signature: string | null, dataId
     if (v1Match) {
       const ts = v1Match[1];
       const v1 = v1Match[2];
-      const signedPayload = `id:${dataId};ts:${ts};`;
+
+      // Template oficial do Mercado Pago:
+      // id:{data.id};request-id:{x-request-id};ts:{ts};
+      // Partes ausentes sao omitidas. data.id minusculo se tiver maiusculas.
+      const normalizedId = /[A-Z]/.test(dataId) ? dataId.toLowerCase() : dataId;
+      let signedPayload = "";
+      if (dataId) signedPayload += `id:${normalizedId};`;
+      if (requestId) signedPayload += `request-id:${requestId};`;
+      signedPayload += `ts:${ts};`;
+
       const computed = new Uint8Array(await crypto.subtle.sign("HMAC", key, encoder.encode(signedPayload)));
       const computedHex = Array.from(computed).map(b => b.toString(16).padStart(2, "0")).join("");
 
       console.log("[MP WEBHOOK] SIGNATURE_DEBUG", {
         format: "v1",
         ts,
+        requestId,
         signedPayload,
         expected: v1.slice(0, 20) + "...",
         computed: computedHex.slice(0, 20) + "...",
@@ -83,6 +93,7 @@ export async function POST(request: Request) {
   try {
     rawBody = await request.text();
     const signature = request.headers.get("x-signature");
+    const requestId = request.headers.get("x-request-id");
 
     log("HEADER x-signature", signature ? `${signature.slice(0, 20)}...` : "AUSENTE");
 
@@ -95,7 +106,11 @@ export async function POST(request: Request) {
     const topic = (body.topic || body.type) as string | undefined;
     const id = ((body.data as Record<string, unknown>)?.id || (body.resource as string)?.split("/").pop()) as string | undefined;
 
-    log("PAYLOAD", { topic, id, action: (body as Record<string, unknown>).action, keys: Object.keys(body) });
+    // data.id do query param da URL — usado no manifest da assinatura
+    const url = new URL(request.url);
+    const dataIdFromQuery = url.searchParams.get("data.id") || url.searchParams.get("id") || id || "";
+
+    log("PAYLOAD", { topic, id, dataIdFromQuery, action: (body as Record<string, unknown>).action, keys: Object.keys(body) });
 
     await admin.from("webhook_logs").insert({ topic: topic || "unknown", body });
 
@@ -104,7 +119,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ received: true });
     }
 
-    const validSignature = await verifySignature(rawBody, signature, id);
+    const validSignature = await verifySignature(rawBody, signature, dataIdFromQuery, requestId);
     log("SIGNATURE", { valid: validSignature });
     if (!validSignature) {
       return NextResponse.json({ received: true });
