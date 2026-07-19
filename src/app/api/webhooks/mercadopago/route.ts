@@ -126,23 +126,36 @@ export async function POST(request: Request) {
       if (mpResponse.ok) {
         const payment = await mpResponse.json();
 
-        // Tentar encontrar subscription pelo external_reference (preference) ou preapproval_id
-        let ref: { subscription_id?: string; company_id?: string } = {};
+        // Buscar subscription via multiple estrategias
+        let subscription: { id: string; company_id: string } | null = null;
+
+        // 1. external_reference (definido na criacao da preference)
+        let ref: { subscription_id?: string } = {};
         try {
           ref = JSON.parse(payment.external_reference || "{}");
         } catch { /* ignora */ }
 
-        const lookupId = ref.subscription_id || null;
-        const preapprovalLookup = payment.preapproval_id || payment.order?.id;
-
-        let subscription: { id: string; company_id: string } | null = null;
-
-        if (lookupId) {
-          const { data } = await admin.from("subscriptions").select("id, company_id").eq("id", lookupId).maybeSingle();
+        if (ref.subscription_id) {
+          const { data } = await admin.from("subscriptions").select("id, company_id").eq("id", ref.subscription_id).maybeSingle();
           subscription = data;
-        } else if (preapprovalLookup) {
-          const { data } = await admin.from("subscriptions").select("id, company_id").eq("mercadopago_preapproval_id", preapprovalLookup).maybeSingle();
-          subscription = data;
+        }
+
+        // 2. subscription_id dentro de point_of_interaction.transaction_data
+        if (!subscription) {
+          const mpSubscriptionId = payment.point_of_interaction?.transaction_data?.subscription_id;
+          if (mpSubscriptionId) {
+            const { data } = await admin.from("subscriptions").select("id, company_id").eq("mercadopago_preapproval_id", mpSubscriptionId).maybeSingle();
+            subscription = data;
+          }
+        }
+
+        // 3. preapproval_id direto no payment
+        if (!subscription) {
+          const preapprovalId = payment.preapproval_id || payment.order?.id;
+          if (preapprovalId) {
+            const { data } = await admin.from("subscriptions").select("id, company_id").eq("mercadopago_preapproval_id", preapprovalId).maybeSingle();
+            subscription = data;
+          }
         }
 
         if (subscription) {
@@ -166,7 +179,7 @@ export async function POST(request: Request) {
                 status: "active",
                 current_period_start: now.toISOString(),
                 current_period_end: periodEnd.toISOString(),
-                mercadopago_subscription_id: payment.id?.toString(),
+                mercadopago_subscription_id: payment.point_of_interaction?.transaction_data?.subscription_id || payment.id?.toString(),
                 updated_at: now.toISOString(),
               })
               .eq("id", subscription.id);
@@ -181,6 +194,8 @@ export async function POST(request: Request) {
               }
             }
           }
+        } else {
+          console.log("[MP WEBHOOK] Nao foi possivel encontrar subscription para payment", id);
         }
       }
     }
