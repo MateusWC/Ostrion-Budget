@@ -47,10 +47,17 @@ export default function LegalPage() {
             </ul>
             <h3 className="font-semibold text-gray-800">Armazenamento</h3>
             <p>
-              Seus dados sao armazenados em servidores seguros do Supabase com criptografia em repouso
-              e em transito (TLS/SSL). O acesso e protegido por autenticacao e politicas de
-              Row Level Security (RLS).
+              Seus dados sao armazenados em servidores seguros com criptografia em repouso
+              e em transito (TLS/SSL). O acesso e protegido por autenticacao e isolamento
+              entre contas.
             </p>
+
+            <h3 className="font-semibold text-gray-800">Retencao de dados</h3>
+            <ul className="list-disc pl-5 space-y-1">
+              <li>Mantemos seus dados enquanto sua conta estiver ativa</li>
+              <li>Apos cancelamento, os dados podem ser retidos por ate 90 dias para recuperacao, sendo excluidos permanentemente apos esse periodo</li>
+              <li>Dados financeiros podem ser mantidos pelo prazo exigido pela legislacao fiscal brasileira</li>
+            </ul>
           </div>
         </section>
 
@@ -111,38 +118,116 @@ export default function LegalPage() {
           <div className="bg-white rounded-xl shadow-md p-6 space-y-4 text-gray-600 text-sm leading-relaxed">
             <h3 className="font-semibold text-gray-800">Infraestrutura</h3>
             <ul className="list-disc pl-5 space-y-1">
-              <li>Hospedagem: Vercel + Supabase, ambos com certificacao SOC 2</li>
-              <li>Criptografia TLS/SSL em todas as conexoes</li>
-              <li>Dados em repouso criptografados (AES-256)</li>
-              <li>Autenticacao via Supabase Auth com JWT e refresh tokens seguros</li>
+              <li>Plataforma hospedada em provedores de nuvem com certificacoes de seguranca reconhecidas no mercado</li>
+              <li>Criptografia em todas as conexoes (TLS/SSL)</li>
+              <li>Dados armazenados com criptografia em repouso</li>
+              <li>Autenticacao segura com sessoes e tokens protegidos</li>
             </ul>
 
             <h3 className="font-semibold text-gray-800">Protecao de dados</h3>
             <ul className="list-disc pl-5 space-y-1">
-              <li>Row Level Security (RLS): cada empresa acessa apenas seus proprios dados</li>
-              <li>Validacao de propriedade em todas as operacoes de API (company_id check)</li>
-              <li>Input validation: apenas campos permitidos sao aceitos nas requisicoes</li>
-              <li>Webhooks com validacao HMAC-SHA256 contra falsificacao</li>
+              <li>Isolamento entre contas: cada empresa acessa apenas seus proprios dados</li>
+              <li>Verificacao de propriedade em todas as operacoes do sistema</li>
+              <li>Validacao rigorosa de entradas em todos os formularios e requisicoes</li>
+              <li>Monitoramento de eventos criticos com registros auditaveis</li>
             </ul>
 
             <h3 className="font-semibold text-gray-800">Boas praticas</h3>
             <ul className="list-disc pl-5 space-y-1">
-              <li>Nenhum SQL injection: todas as queries sao parametrizadas pelo SDK do Supabase</li>
-              <li>Nenhum XSS: React auto-escapa todo conteudo renderizado, sem dangerouslySetInnerHTML</li>
-              <li>Senhas gerenciadas pelo Supabase Auth (hash bcrypt, nunca armazenadas em texto plano)</li>
-              <li>Rate limiting e protecao contra abusos via infraestrutura da Vercel</li>
+              <li>Senhas armazenadas de forma criptografada (nunca em texto plano)</li>
+              <li>Protecao contra vulnerabilidades comuns (OWASP Top 10) seguindo praticas de desenvolvimento seguro</li>
+              <li>Revisao continua de seguranca e atualizacoes dos componentes da plataforma</li>
             </ul>
 
             <h3 className="font-semibold text-gray-800">Pagamentos</h3>
             <p>
               Nao armazenamos dados de cartao de credito. Todo o processamento de pagamentos
-              e feito pelo Mercado Pago, que possui certificacao PCI DSS Level 1. As comunicacoes
-              de webhook sao validadas por assinatura HMAC para garantir autenticidade.
+              e feito por provedor certificado (PCI DSS), com validacao de autenticidade das
+              notificacoes de transacao.
+            </p>
+
+            <h3 className="font-semibold text-gray-800">Reporte de vulnerabilidades</h3>
+            <p>
+              Se voce identificou uma possivel vulnerabilidade de seguranca, entre em contato
+              imediatamente pelo email suporte@ostrion.com.br com o assunto &quot;Seguranca&quot;.
+              Levamos reportes de seguranca a serio e responderemos o mais rapido possivel.
             </p>
           </div>
         </section>
 
-        {/* Contato */}
+        {/* LGPD */}
+        <section className="mb-12">
+          <h2 className="text-xl font-bold text-gray-800 mb-4 flex items-center gap-2">
+            <svg className="w-6 h-6 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+            </svg>
+            LGPD - Protecao de Dados Pessoais
+          </h2>
+          <div className="bg-white rounded-xl shadow-md p-6 space-y-4 text-gray-600 text-sm leading-relaxed">
+            <p>
+              A Ostrion esta em conformidade com a Lei Geral de Protecao de Dados (Lei 13.709/2018).
+              Tratamos seus dados pessoais com base nos seguintes principios: execucao de contrato,
+              cumprimento de obrigacao legal e legitimo interesse.
+            </p>
+
+            <h3 className="font-semibold text-gray-800">Seus direitos como titular</h3>
+            <ul className="list-disc pl-5 space-y-1">
+              <li>Confirmacao da existencia de tratamento de dados</li>
+              <li>Acesso aos seus dados armazenados</li>
+              <li>Correcao de dados incompletos, inexatos ou desatualizados</li>
+              <li>Anonimizacao, bloqueio ou eliminacao de dados desnecessarios</li>
+              <li>Portabilidade dos dados a outro fornecedor</li>
+              <li>Revogacao do consentimento para tratamento de dados</li>
+            </ul>
+
+            <h3 className="font-semibold text-gray-800">Como exercer seus direitos</h3>
+            <p>
+              Para exercer qualquer um dos direitos acima, envie um email para
+              suporte@ostrion.com.br com o assunto &quot;LGPD&quot;. Responderemos sua solicitacao
+              em ate 15 dias uteis.
+            </p>
+
+            <h3 className="font-semibold text-gray-800">Compartilhamento com terceiros</h3>
+            <p>
+              Seus dados podem ser compartilhados apenas com processadores essenciais para o
+              funcionamento do servico (provedor de pagamento e infraestrutura de hospedagem),
+              sempre sob contratos com clausulas de confidencialidade e protecao de dados.
+              Nao vendemos nem cedemos seus dados para fins de marketing.
+            </p>
+          </div>
+        </section>
+
+        {/* Cookies */}
+        <section className="mb-12">
+          <h2 className="text-xl font-bold text-gray-800 mb-4 flex items-center gap-2">
+            <svg className="w-6 h-6 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z" />
+            </svg>
+            Politica de Cookies
+          </h2>
+          <div className="bg-white rounded-xl shadow-md p-6 space-y-4 text-gray-600 text-sm leading-relaxed">
+            <p>
+              A Ostrion utiliza cookies e tecnologias similares essenciais para o funcionamento
+              da plataforma. Estes recursos permitem manter sua sessao autenticada e garantir
+              a seguranca da sua conta.
+            </p>
+
+            <h3 className="font-semibold text-gray-800">Tipos de cookies utilizados</h3>
+            <ul className="list-disc pl-5 space-y-1">
+              <li><strong>Essenciais:</strong> necessarios para autenticacao e manutencao da sessao. Sem eles, nao e possivel acessar o dashboard.</li>
+              <li><strong>Funcionais:</strong> armazenam preferencias de uso (como tema e idioma) para melhorar a experiencia.</li>
+            </ul>
+            <p>
+              Nao utilizamos cookies de rastreamento publicitario nem de terceiros para
+              marketing. Nao compartilhamos dados de navegacao com redes sociais ou
+              plataformas de anuncios.
+            </p>
+            <p>
+              Voce pode gerenciar ou desativar cookies nas configuracoes do seu navegador,
+              porem alguns recursos da plataforma podem deixar de funcionar corretamente.
+            </p>
+          </div>
+        </section>
         <div className="bg-blue-50 rounded-xl p-6 text-center">
           <p className="text-gray-700 font-medium mb-2">Duvidas sobre nossas politicas?</p>
           <a
