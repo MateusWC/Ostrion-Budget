@@ -112,7 +112,20 @@ export async function POST(request: Request) {
 
     log("PAYLOAD", { topic, id, dataIdFromQuery, action: (body as Record<string, unknown>).action, keys: Object.keys(body) });
 
-    await admin.from("webhook_logs").insert({ topic: topic || "unknown", body });
+    // Insere log e guarda o id para atualizar com company_id/user_id depois
+    const { data: logRow } = await admin
+      .from("webhook_logs")
+      .insert({ topic: topic || "unknown", body })
+      .select("id")
+      .single();
+    const webhookLogId: string | null = logRow?.id ?? null;
+
+    const updateWebhookLog = async (companyId: string | null, userId: string | null) => {
+      if (!webhookLogId || (!companyId && !userId)) return;
+      await admin.from("webhook_logs")
+        .update({ company_id: companyId, user_id: userId })
+        .eq("id", webhookLogId);
+    };
 
     if (!topic || !id) {
       log("PULO", "Sem topic ou id — ignorando");
@@ -154,9 +167,15 @@ export async function POST(request: Request) {
         // cancelled mesmo com pagamento aprovado no periodo).
         const { data: currentSub } = await admin
           .from("subscriptions")
-          .select("status, current_period_end")
+          .select("status, current_period_end, company_id")
           .eq("mercadopago_preapproval_id", preapproval.id)
           .maybeSingle();
+
+        // Vincula webhook_log ao dono da subscription
+        if (currentSub?.company_id) {
+          const { data: comp } = await admin.from("companies").select("owner_id").eq("id", currentSub.company_id).maybeSingle();
+          await updateWebhookLog(currentSub.company_id, comp?.owner_id ?? null);
+        }
 
         const nowIso = new Date().toISOString();
         const isCurrentlyActive = currentSub?.status === "active";
@@ -260,6 +279,10 @@ export async function POST(request: Request) {
 
         if (subscription) {
           log("SUBSCRIPTION_ENCONTRADA", subscription);
+
+          // Vincula webhook_log ao dono da subscription
+          const { data: comp } = await admin.from("companies").select("owner_id").eq("id", subscription.company_id).maybeSingle();
+          await updateWebhookLog(subscription.company_id, comp?.owner_id ?? null);
 
           const { error: payError } = await admin.from("payments").insert({
             subscription_id: subscription.id,
