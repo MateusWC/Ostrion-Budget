@@ -149,22 +149,50 @@ export async function POST(request: Request) {
 
         const newStatus = statusMap[preapproval.status] || "pending";
 
-        const { error } = await admin
+        // Verificar estado atual da subscription para nao desativar uma que
+        // ja foi ativada por um pagamento aprovado (preapproval pode vir como
+        // cancelled mesmo com pagamento aprovado no periodo).
+        const { data: currentSub } = await admin
           .from("subscriptions")
-          .update({
-            status: newStatus,
-            current_period_start: preapproval.auto_recurring?.start_date
-              ? new Date(preapproval.auto_recurring.start_date).toISOString()
-              : undefined,
-            current_period_end: preapproval.auto_recurring?.end_date
-              ? new Date(preapproval.auto_recurring.end_date).toISOString()
-              : undefined,
-            mercadopago_subscription_id: preapproval.id,
-            updated_at: new Date().toISOString(),
-          })
-          .eq("mercadopago_preapproval_id", preapproval.id);
+          .select("status, current_period_end")
+          .eq("mercadopago_preapproval_id", preapproval.id)
+          .maybeSingle();
 
-        log("DB_UPDATE", { newStatus, error: error?.message || null });
+        const nowIso = new Date().toISOString();
+        const isCurrentlyActive = currentSub?.status === "active";
+        const periodStillValid = currentSub?.current_period_end
+          ? new Date(currentSub.current_period_end).getTime() > Date.now()
+          : false;
+
+        // Se ja esta ativa e o periodo cobre agora, nao sobrescreve para cancelled/past_due
+        const skipStatusDowngrade = isCurrentlyActive && periodStillValid &&
+          (newStatus === "cancelled" || newStatus === "past_due" || newStatus === "pending");
+
+        if (skipStatusDowngrade) {
+          log("PREAPPROVAL_SKIP_DOWNGRADE", {
+            currentStatus: currentSub?.status,
+            currentPeriodEnd: currentSub?.current_period_end,
+            attemptedNewStatus: newStatus,
+            reason: "subscription ativa com periodo valido e pagamento aprovado",
+          });
+        } else {
+          const { error } = await admin
+            .from("subscriptions")
+            .update({
+              status: newStatus,
+              current_period_start: preapproval.auto_recurring?.start_date
+                ? new Date(preapproval.auto_recurring.start_date).toISOString()
+                : undefined,
+              current_period_end: preapproval.auto_recurring?.end_date
+                ? new Date(preapproval.auto_recurring.end_date).toISOString()
+                : undefined,
+              mercadopago_subscription_id: preapproval.id,
+              updated_at: nowIso,
+            })
+            .eq("mercadopago_preapproval_id", preapproval.id);
+
+          log("DB_UPDATE", { newStatus, error: error?.message || null });
+        }
       }
     }
 
