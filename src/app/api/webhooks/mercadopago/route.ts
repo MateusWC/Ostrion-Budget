@@ -300,6 +300,22 @@ export async function POST(request: Request) {
                 log("EMAIL_ENVIADO", { to: authUser.user.email });
               }
             }
+          } else if (payment.status === "refunded" || payment.status === "charged_back") {
+            // Reembolso ou chargeback — cancelar a subscription imediatamente
+            const now = new Date();
+            const { error: refundError } = await admin
+              .from("subscriptions")
+              .update({
+                status: "cancelled",
+                current_period_end: now.toISOString(),
+                updated_at: now.toISOString(),
+              })
+              .eq("id", subscription.id);
+
+            log("SUBSCRIPTION_CANCELADA_REEMBOLSO", {
+              paymentStatus: payment.status,
+              error: refundError?.message || null,
+            });
           } else {
             log("PAGAMENTO_NAO_APROVADO", { status: payment.status });
           }
