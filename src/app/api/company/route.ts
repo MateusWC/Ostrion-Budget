@@ -31,14 +31,21 @@ export async function PUT(request: Request) {
     }
   }
 
-  const { data, error } = await supabase
+  const { error } = await supabase
     .from("companies")
     .update(updateData)
-    .eq("owner_id", user.id)
-    .select()
-    .single();
+    .eq("owner_id", user.id);
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
 
-  return NextResponse.json(data);
+  // Re-busca para retornar os dados atualizados
+  const { data: updated, error: fetchError } = await supabase
+    .from("companies")
+    .select("*")
+    .eq("owner_id", user.id)
+    .maybeSingle();
+
+  if (fetchError) return NextResponse.json({ error: fetchError.message }, { status: 500 });
+
+  return NextResponse.json(updated ?? { success: true });
 }
