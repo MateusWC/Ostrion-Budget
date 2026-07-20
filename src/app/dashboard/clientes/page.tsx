@@ -27,7 +27,7 @@ export default function ClientesPage() {
       .from("companies")
       .select("id")
       .eq("owner_id", user.id)
-      .single();
+      .maybeSingle();
 
     if (!company) { setLoading(false); return; }
     setCompanyId(company.id);

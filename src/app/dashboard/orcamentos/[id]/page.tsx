@@ -44,7 +44,7 @@ export default function ViewOrcamentoPage() {
       .from("budgets")
       .select("*")
       .eq("id", id)
-      .single();
+      .maybeSingle();
 
     if (error || !b) { setBudget(null); setLoading(false); return; }
 
@@ -58,7 +58,7 @@ export default function ViewOrcamentoPage() {
       .from("companies")
       .select("*")
       .eq("id", b.company_id)
-      .single();
+      .maybeSingle();
 
     setBudget(b as Budget);
     setItems(it || []);
