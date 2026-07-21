@@ -13,15 +13,11 @@ export default function CookieConsent() {
 
     if (!consent) {
       setShow(true);
-    } else if (consent.split("=")[1] === "accepted") {
-      window.fbq?.("consent", "grant");
     }
   }, []);
 
   function accept() {
     document.cookie = "cookie-consent=accepted; path=/; max-age=31536000; SameSite=Lax";
-    window.fbq?.("consent", "grant");
-    window.fbq?.("track", "PageView");
     setShow(false);
   }
 
