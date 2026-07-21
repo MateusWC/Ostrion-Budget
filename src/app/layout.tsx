@@ -31,7 +31,7 @@ export default function RootLayout({
             s.parentNode.insertBefore(t,s)}(window, document,'script',
             'https://connect.facebook.net/en_US/fbevents.js');
             fbq('consent', 'revoke');
-            fbq('init', '1177193624606335');
+            fbq('init', '2631339887269149');
             fbq('track', 'PageView');
           `}
         </Script>

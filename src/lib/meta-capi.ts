@@ -1,4 +1,4 @@
-const META_PIXEL_ID = "1177193624606335";
+const META_PIXEL_ID = "2631339887269149";
 const CAPI_URL = `https://graph.facebook.com/v19.0/${META_PIXEL_ID}/events`;
 
 type CAPIEvent = {

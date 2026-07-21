@@ -5,7 +5,7 @@ declare global {
   }
 }
 
-export const META_PIXEL_ID = "1177193624606335";
+export const META_PIXEL_ID = "2631339887269149";
 
 function isReady(): boolean {
   return typeof window !== "undefined" && typeof window.fbq === "function";
