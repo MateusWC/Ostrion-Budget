@@ -14,11 +14,11 @@ const nextConfig: NextConfig = {
             key: "Content-Security-Policy",
             value: [
               "default-src 'self'",
-              "script-src 'self' 'unsafe-eval' 'unsafe-inline' https://www.mercadopago.com.br https://*.mercadopago.com",
+              "script-src 'self' 'unsafe-eval' 'unsafe-inline' https://www.mercadopago.com.br https://*.mercadopago.com https://connect.facebook.net",
               "style-src 'self' 'unsafe-inline'",
               "img-src 'self' data: blob: https:",
               "font-src 'self'",
-              "connect-src 'self' https://*.supabase.co https://*.mercadopago.com",
+              "connect-src 'self' https://*.supabase.co https://*.mercadopago.com https://connect.facebook.net https://graph.facebook.com",
               "frame-src https://www.mercadopago.com.br https://*.mercadopago.com",
               "frame-ancestors 'none'",
             ].join("; "),
