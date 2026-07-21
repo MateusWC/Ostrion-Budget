@@ -216,11 +216,16 @@ export default function LegalPage() {
             <ul className="list-disc pl-5 space-y-1">
               <li><strong>Essenciais:</strong> necessarios para autenticacao e manutencao da sessao. Sem eles, nao e possivel acessar o dashboard.</li>
               <li><strong>Funcionais:</strong> armazenam preferencias de uso (como tema e idioma) para melhorar a experiencia.</li>
+              <li><strong>Marketing:</strong> utilizados para medir a eficacia dos nossos anuncios e entender como os usuarios chegam ate nos. Incluem o Meta Pixel (Facebook). So sao ativados com o seu consentimento.</li>
             </ul>
             <p>
-              Nao utilizamos cookies de rastreamento publicitario nem de terceiros para
-              marketing. Nao compartilhamos dados de navegacao com redes sociais ou
-              plataformas de anuncios.
+              Utilizamos o banner de consentimento exibido na primeira visita para obter sua
+              preferencia. Voce pode alterar sua escolha a qualquer momento limpando os cookies
+              do navegador e revisitando a plataforma.
+            </p>
+            <p>
+              Nao compartilhamos dados de navegacao com redes sociais para fins de marketing
+              sem o seu consentimento explicito.
             </p>
             <p>
               Voce pode gerenciar ou desativar cookies nas configuracoes do seu navegador,

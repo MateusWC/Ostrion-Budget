@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { supabase } from "@/lib/supabase";
 import { getCurrentPlan, getMonthlyBudgetCount } from "@/lib/plans";
+import { trackEvent } from "@/lib/meta-pixel";
 import type { Client } from "@/types";
 
 interface FormItem {
@@ -251,6 +252,8 @@ function NovoOrcamentoContent() {
 
         if (insertError) throw insertError;
         budgetId = newBudget.id;
+
+        trackEvent("Lead", { content_name: clientName || "orcamento" });
       }
 
       if (budgetId) {

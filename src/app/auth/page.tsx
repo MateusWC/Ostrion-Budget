@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import OstrionIcon from "@/components/OstrionIcon";
 import { supabase } from "@/lib/supabase";
+import { trackEvent } from "@/lib/meta-pixel";
 
 export default function AuthPage() {
   const router = useRouter();
@@ -167,6 +168,8 @@ export default function AuthPage() {
             ? `Conta criada! Verifique seu email para confirmar o cadastro. Aviso: ${companyWarning}`
             : "Conta criada! Verifique seu email para confirmar o cadastro."
         );
+
+        trackEvent("CompleteRegistration", { content_name: formData.name });
       }
     } catch (err: any) {
       // Traduzir erros comuns para português

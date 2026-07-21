@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { sendSubscriptionThankYou } from "@/lib/email";
+import { sendCAPIEvent } from "@/lib/meta-capi";
 
 async function verifySignature(rawBody: string, signature: string | null, dataId: string, requestId: string | null): Promise<boolean> {
   const secret = process.env.MERCADOPAGO_WEBHOOK_SECRET;
@@ -313,7 +314,7 @@ export async function POST(request: Request) {
 
             log("SUBSCRIPTION_ATIVADA", { error: updError?.message || null, periodEnd });
 
-            // Enviar email
+            // Enviar email + CAPI Subscribe event
             const { data: company } = await admin.from("companies").select("owner_id").eq("id", subscription.company_id).single();
             if (company?.owner_id) {
               const { data: profile } = await admin.from("profiles").select("full_name").eq("id", company.owner_id).single();
@@ -321,6 +322,17 @@ export async function POST(request: Request) {
               if (authUser?.user?.email) {
                 await sendSubscriptionThankYou(authUser.user.email, profile?.full_name || "Usuario");
                 log("EMAIL_ENVIADO", { to: authUser.user.email });
+
+                // CAPI: Subscribe event (server-side, burla ad blockers)
+                const eventId = `sub_${subscription.id}_${Date.now()}`;
+                await sendCAPIEvent("Subscribe", {
+                  eventId,
+                  email: authUser.user.email,
+                  value: payment.transaction_amount,
+                  currency: "BRL",
+                  requestData: request,
+                });
+                log("CAPI_SUBSCRIBE", { eventId, email: authUser.user.email });
               }
             }
           } else if (payment.status === "refunded" || payment.status === "charged_back") {

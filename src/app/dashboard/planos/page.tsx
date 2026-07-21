@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { supabase } from "@/lib/supabase";
+import { trackEvent } from "@/lib/meta-pixel";
 import type { Plan, Subscription } from "@/types";
 
 export default function PlanosPage() {
@@ -237,6 +238,7 @@ export default function PlanosPage() {
                 onClick={async () => {
                   if (!payerEmail.includes("@")) { alert("Email invalido"); return; }
                   setSubscribing(true);
+                  trackEvent("InitiateCheckout", { value: 30, currency: "BRL" });
                   try {
                     const res = await fetch("/api/subscriptions/create", {
                       method: "POST",
