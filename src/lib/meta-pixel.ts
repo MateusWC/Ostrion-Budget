@@ -7,21 +7,35 @@ declare global {
 
 export const META_PIXEL_ID = "2631339887269149";
 
+function genEventId(): string {
+  return `evt_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+}
+
 export function trackEvent(
   event: string,
   data?: Record<string, unknown>,
   eventId?: string
 ) {
-  if (typeof window === "undefined" || typeof window.fbq !== "function") return;
+  const id = eventId || genEventId();
 
-  if (eventId) {
-    window.fbq("track", event, data || {}, { eventID: eventId });
-  } else {
-    window.fbq("track", event, data || {});
+  // 1. Browser pixel (bloqueado por adblock, mas funciona sem)
+  if (typeof window !== "undefined" && typeof window.fbq === "function") {
+    window.fbq("track", event, data || {}, { eventID: id });
   }
-}
 
-export function pageView() {
-  if (typeof window === "undefined" || typeof window.fbq !== "function") return;
-  window.fbq("track", "PageView");
+  // 2. CAPI server-side (sempre funciona, mesmo com adblock)
+  fetch("/api/meta/track", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      event_name: event,
+      event_id: id,
+      email: data?.email,
+      phone: data?.phone,
+      value: data?.value,
+      currency: data?.currency,
+    }),
+  }).catch(() => {});
+
+  return id;
 }

@@ -169,7 +169,7 @@ export default function AuthPage() {
             : "Conta criada! Verifique seu email para confirmar o cadastro."
         );
 
-        trackEvent("CompleteRegistration", { content_name: formData.name });
+        trackEvent("CompleteRegistration", { content_name: formData.name, email: formData.email });
       }
     } catch (err: any) {
       // Traduzir erros comuns para português
