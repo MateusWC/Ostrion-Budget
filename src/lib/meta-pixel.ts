@@ -5,7 +5,7 @@ declare global {
   }
 }
 
-export const META_PIXEL_ID = "2631339887269149";
+export const META_PIXEL_ID = "2073934933202054";
 
 function genEventId(): string {
   return `evt_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
