@@ -28,12 +28,20 @@
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
+*.log
 
-# env files (can opt-in for committing if needed)
+# env files (keep the example versioned)
 .env*
+!.env.example
 
 # vercel
 .vercel
+
+# supabase local state (contains project refs)
+supabase/.temp/
+
+# logs exportados localmente
+src/app/logs/
 
 # opencode (contains PAT token, keep local)
 opencode.json

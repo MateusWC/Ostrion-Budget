@@ -23,7 +23,6 @@ export default function PrivacidadePage() {
               <li>Dados da empresa (nome, CNPJ)</li>
               <li>Dados de clientes cadastrados por voce</li>
               <li>Orcamentos e seus itens</li>
-              <li>Dados de pagamento (processados pelo Mercado Pago — nao armazenamos dados de cartao)</li>
             </ul>
           </section>
 
@@ -32,7 +31,6 @@ export default function PrivacidadePage() {
             <p className="text-gray-600">Utilizamos seus dados para:</p>
             <ul className="list-disc pl-5 text-gray-600 space-y-1 mt-2">
               <li>Fornecer o servico de orcamentos</li>
-              <li>Processar pagamentos e gerenciar assinaturas</li>
               <li>Enviar comunicacoes sobre o servico</li>
               <li>Melhorar a plataforma</li>
             </ul>
@@ -45,7 +43,6 @@ export default function PrivacidadePage() {
             </p>
             <ul className="list-disc pl-5 text-gray-600 space-y-1 mt-2">
               <li><strong>Supabase</strong> — banco de dados e autenticacao</li>
-              <li><strong>Mercado Pago</strong> — processamento de pagamentos</li>
               <li><strong>Resend</strong> — envio de emails transacionais</li>
             </ul>
             <p className="text-gray-600 mt-2">Nao vendemos seus dados para terceiros.</p>
@@ -81,7 +78,7 @@ export default function PrivacidadePage() {
           <section>
             <h2 className="text-xl font-bold text-gray-800 mb-3">7. Contato</h2>
             <p className="text-gray-600">
-              Para exercer seus direitos ou tirar duvidas: contato@ostrion.app
+              Para exercer seus direitos ou tirar duvidas: suporte@ostrion.com.br
             </p>
           </section>
         </div>

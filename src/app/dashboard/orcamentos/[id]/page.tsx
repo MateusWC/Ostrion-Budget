@@ -5,7 +5,6 @@ import Link from "next/link";
 import { useState, useEffect, useRef } from "react";
 import { supabase } from "@/lib/supabase";
 import BudgetPDFDownload from "@/components/BudgetPDF";
-import { getCurrentPlan } from "@/lib/plans";
 import { toPng } from "html-to-image";
 import type { Budget, BudgetItem, Company } from "@/types";
 
@@ -36,7 +35,6 @@ export default function ViewOrcamentoPage() {
   const [company, setCompany] = useState<Company | null>(null);
   const [loading, setLoading] = useState(true);
   const [sharingImage, setSharingImage] = useState(false);
-  const [isFreePlan, setIsFreePlan] = useState(false);
   const contentRef = useRef<HTMLDivElement>(null);
 
   async function loadBudget() {
@@ -63,9 +61,6 @@ export default function ViewOrcamentoPage() {
     setBudget(b as Budget);
     setItems(it || []);
     setCompany(co as Company | null);
-
-    const plan = await getCurrentPlan(b.company_id);
-    setIsFreePlan(plan.isFree);
 
     setLoading(false);
   }
@@ -103,6 +98,8 @@ export default function ViewOrcamentoPage() {
     }
   }
 
+  // loadBudget depends only on the route id; it is recreated on each render.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { loadBudget(); }, [id]);
 
   if (loading) {
@@ -139,13 +136,6 @@ export default function ViewOrcamentoPage() {
 
       <div className="grid lg:grid-cols-3 gap-4 sm:gap-6">
         <div ref={contentRef} className="lg:col-span-2 min-w-0 space-y-4 sm:space-y-6 relative">
-          {isFreePlan && (
-            <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-10">
-              <span className="text-gray-300 text-7xl sm:text-9xl font-black opacity-20 -rotate-12 select-none">
-                OSTRION
-              </span>
-            </div>
-          )}
           {/* Dados da empresa e cliente */}
           <div className="bg-white rounded-xl shadow-md p-4 sm:p-6">
             <div className="grid sm:grid-cols-2 gap-4 sm:gap-6">
@@ -315,7 +305,6 @@ export default function ViewOrcamentoPage() {
               budget={budget}
               items={items}
               company={company}
-              isFreePlan={isFreePlan}
               label="Download PDF"
               className="w-full py-3 bg-blue-600 text-white rounded-lg font-semibold hover:bg-blue-700 transition"
             />

@@ -18,7 +18,7 @@ export async function GET() {
     .eq("company_id", company?.id ?? "")
     .order("name");
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (error) return NextResponse.json({ error: "Erro interno. Tente novamente." }, { status: 500 });
 
   return NextResponse.json(clients);
 }
@@ -51,7 +51,7 @@ export async function POST(request: Request) {
     .select()
     .single();
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (error) return NextResponse.json({ error: "Erro interno. Tente novamente." }, { status: 500 });
 
   return NextResponse.json(data);
 }

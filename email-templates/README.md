@@ -4,8 +4,7 @@ Templates HTML profissionais para emails do Supabase.
 
 ## Como Usar:
 
-### 1. Acesse o Supabase:
-https://pqsyqwegwsvksiqwhwam.supabase.co
+### 1. Acesse o painel do seu projeto Supabase:
 
 ### 2. Navegue para Email Templates:
 Authentication → Email Templates

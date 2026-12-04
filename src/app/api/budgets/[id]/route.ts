@@ -29,7 +29,7 @@ export async function GET(
     .eq("company_id", companyId)
     .single();
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 404 });
+  if (error) return NextResponse.json({ error: "Nao encontrado." }, { status: 404 });
 
   const { data: items } = await supabase
     .from("budget_items")
@@ -83,7 +83,7 @@ export async function PUT(
     .select()
     .single();
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (error) return NextResponse.json({ error: "Erro interno. Tente novamente." }, { status: 500 });
 
   return NextResponse.json(data);
 }
@@ -106,7 +106,7 @@ export async function DELETE(
     .eq("id", id)
     .eq("company_id", companyId);
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (error) return NextResponse.json({ error: "Erro interno. Tente novamente." }, { status: 500 });
 
   return NextResponse.json({ success: true });
 }

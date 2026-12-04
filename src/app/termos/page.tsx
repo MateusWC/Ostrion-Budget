@@ -22,7 +22,7 @@ export default function TermosPage() {
 
           <section>
             <h2 className="text-xl font-bold text-gray-800 mb-3">2. Descricao do Servico</h2>
-            <p className="text-gray-600">Ostrion e uma plataforma SaaS para criacao e gerenciamento de orcamentos profissionais. Oferecemos planos de assinatura com funcionalidades variadas.</p>
+            <p className="text-gray-600">Ostrion e uma plataforma gratuita para criacao e gerenciamento de orcamentos profissionais, com todos os recursos liberados.</p>
           </section>
 
           <section>
@@ -31,19 +31,18 @@ export default function TermosPage() {
           </section>
 
           <section>
-            <h2 className="text-xl font-bold text-gray-800 mb-3">4. Planos e Pagamentos</h2>
+            <h2 className="text-xl font-bold text-gray-800 mb-3">4. Gratuidade e Pagamentos</h2>
             <p className="text-gray-600">
-              Oferecemos planos mensais com renovacao automatica. Os valores sao exibidos na pagina de planos.
-              O pagamento e processado pelo Mercado Pago. Voce pode cancelar a qualquer momento, e o acesso
-              continua ate o final do periodo ja pago.
+              A plataforma e gratuita, sem planos pagos, assinatura ou periodo de teste. Nao
+              solicitamos dados de cartao de credito e nao processamos pagamentos.
             </p>
           </section>
 
           <section>
-            <h2 className="text-xl font-bold text-gray-800 mb-3">5. Cancelamento e Reembolso</h2>
+            <h2 className="text-xl font-bold text-gray-800 mb-3">5. Cancelamento e Exclusao de Conta</h2>
             <p className="text-gray-600">
-              Voce pode cancelar sua assinatura a qualquer momento pelo dashboard. Nao oferecemos reembolso
-              proporcional para periodos ja iniciados, exceto quando exigido por lei.
+              Voce pode solicitar a exclusao da sua conta a qualquer momento pelo email de suporte.
+              Os dados sao removidos conforme a politica de privacidade e a legislacao aplicavel.
             </p>
           </section>
 
@@ -59,7 +58,7 @@ export default function TermosPage() {
             <h2 className="text-xl font-bold text-gray-800 mb-3">7. Limitacao de Responsabilidade</h2>
             <p className="text-gray-600">
               O Servico e fornecido &ldquo;como esta&rdquo;. Nao nos responsabilizamos por danos indiretos
-              ou perda de dados. Nossa responsabilidade total e limitada ao valor pago nos ultimos 12 meses.
+              ou perda de dados, nos limites permitidos pela legislacao aplicavel.
             </p>
           </section>
 
@@ -74,7 +73,7 @@ export default function TermosPage() {
           <section>
             <h2 className="text-xl font-bold text-gray-800 mb-3">9. Contato</h2>
             <p className="text-gray-600">
-              Duvidas sobre estes termos? Entre em contato pelo email: contato@ostrion.app
+              Duvidas sobre estes termos? Entre em contato pelo email: suporte@ostrion.com.br
             </p>
           </section>
         </div>

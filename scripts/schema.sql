@@ -1,339 +1,406 @@
--- ============================================
--- OrcaPro (Ostrion) - Schema Inicial
--- ============================================
+-- ============================================================
+-- Ostrion - Schema publico (versao open source, sem cobranca)
+-- ============================================================
+-- Aplicar no SQL Editor do Supabase, ou via scripts/run-migration.js.
+-- O script e idempotente: pode ser executado novamente.
+-- ============================================================
 
--- Extensao para UUID
-CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
+create extension if not exists "uuid-ossp";
 
--- ============================================
--- 1. companies (perfil da empresa)
--- ============================================
-CREATE TABLE companies (
-  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-  name TEXT NOT NULL,
-  document TEXT,
-  owner_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+-- ============================================================
+-- 1. companies
+-- ============================================================
+create table if not exists public.companies (
+  id uuid primary key default uuid_generate_v4(),
+  name text not null,
+  document text,
+  owner_id uuid not null references auth.users(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
 );
 
-ALTER TABLE companies ENABLE ROW LEVEL SECURITY;
+-- Um usuario possui uma unica empresa (premissa do app)
+create unique index if not exists companies_owner_id_key on public.companies(owner_id);
 
-CREATE POLICY "Usuarios veem suas proprias empresas" ON companies
-  FOR SELECT TO authenticated
-  USING (owner_id = (SELECT auth.uid()));
+alter table public.companies enable row level security;
 
-CREATE POLICY "Usuarios podem criar empresa" ON companies
-  FOR INSERT TO authenticated
-  WITH CHECK (owner_id = (SELECT auth.uid()));
+drop policy if exists "Usuarios veem suas proprias empresas" on public.companies;
+create policy "Usuarios veem suas proprias empresas" on public.companies
+  for select to authenticated
+  using (owner_id = (select auth.uid()));
 
-CREATE POLICY "Usuarios podem editar suas empresas" ON companies
-  FOR UPDATE TO authenticated
-  USING (owner_id = (SELECT auth.uid()))
-  WITH CHECK (owner_id = (SELECT auth.uid()));
+drop policy if exists "Usuarios podem criar empresa" on public.companies;
+create policy "Usuarios podem criar empresa" on public.companies
+  for insert to authenticated
+  with check (owner_id = (select auth.uid()));
 
--- ============================================
--- 2. clients (clientes da empresa)
--- ============================================
-CREATE TABLE clients (
-  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-  company_id UUID NOT NULL REFERENCES companies(id) ON DELETE CASCADE,
-  name TEXT NOT NULL,
-  document TEXT,
-  phone TEXT,
-  email TEXT,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+drop policy if exists "Usuarios podem editar suas empresas" on public.companies;
+create policy "Usuarios podem editar suas empresas" on public.companies
+  for update to authenticated
+  using (owner_id = (select auth.uid()))
+  with check (owner_id = (select auth.uid()));
+
+-- ============================================================
+-- 2. clients
+-- ============================================================
+create table if not exists public.clients (
+  id uuid primary key default uuid_generate_v4(),
+  company_id uuid not null references public.companies(id) on delete cascade,
+  name text not null,
+  document text,
+  phone text,
+  email text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
 );
 
-ALTER TABLE clients ENABLE ROW LEVEL SECURITY;
+alter table public.clients enable row level security;
 
-CREATE POLICY "Usuarios veem clientes da sua empresa" ON clients
-  FOR SELECT TO authenticated
-  USING (company_id IN (
-    SELECT id FROM companies WHERE owner_id = (SELECT auth.uid())
-  ));
+drop policy if exists "Usuarios veem clientes da sua empresa" on public.clients;
+create policy "Usuarios veem clientes da sua empresa" on public.clients
+  for select to authenticated
+  using (company_id in (select id from public.companies where owner_id = (select auth.uid())));
 
-CREATE POLICY "Usuarios podem criar clientes" ON clients
-  FOR INSERT TO authenticated
-  WITH CHECK (company_id IN (
-    SELECT id FROM companies WHERE owner_id = (SELECT auth.uid())
-  ));
+drop policy if exists "Usuarios podem criar clientes" on public.clients;
+create policy "Usuarios podem criar clientes" on public.clients
+  for insert to authenticated
+  with check (company_id in (select id from public.companies where owner_id = (select auth.uid())));
 
-CREATE POLICY "Usuarios podem editar clientes" ON clients
-  FOR UPDATE TO authenticated
-  USING (company_id IN (
-    SELECT id FROM companies WHERE owner_id = (SELECT auth.uid())
-  ))
-  WITH CHECK (company_id IN (
-    SELECT id FROM companies WHERE owner_id = (SELECT auth.uid())
-  ));
+drop policy if exists "Usuarios podem editar clientes" on public.clients;
+create policy "Usuarios podem editar clientes" on public.clients
+  for update to authenticated
+  using (company_id in (select id from public.companies where owner_id = (select auth.uid())))
+  with check (company_id in (select id from public.companies where owner_id = (select auth.uid())));
 
-CREATE POLICY "Usuarios podem deletar clientes" ON clients
-  FOR DELETE TO authenticated
-  USING (company_id IN (
-    SELECT id FROM companies WHERE owner_id = (SELECT auth.uid())
-  ));
+drop policy if exists "Usuarios podem deletar clientes" on public.clients;
+create policy "Usuarios podem deletar clientes" on public.clients
+  for delete to authenticated
+  using (company_id in (select id from public.companies where owner_id = (select auth.uid())));
 
--- ============================================
--- 3. budgets (cabecalho do orcamento)
--- ============================================
-CREATE TABLE budgets (
-  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-  company_id UUID NOT NULL REFERENCES companies(id) ON DELETE CASCADE,
-  client_id UUID REFERENCES clients(id) ON DELETE SET NULL,
-  created_by UUID NOT NULL REFERENCES auth.users(id),
-  client_name TEXT NOT NULL,
-  client_document TEXT,
-  client_phone TEXT,
-  status TEXT NOT NULL DEFAULT 'draft' CHECK (status IN ('draft', 'sent', 'accepted', 'rejected')),
-  total NUMERIC(12,2) NOT NULL DEFAULT 0,
-  public_token TEXT UNIQUE,
-  valid_until DATE,
-  payment_terms TEXT,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+-- ============================================================
+-- 3. budgets
+-- ============================================================
+create table if not exists public.budgets (
+  id uuid primary key default uuid_generate_v4(),
+  company_id uuid not null references public.companies(id) on delete cascade,
+  client_id uuid references public.clients(id) on delete set null,
+  created_by uuid not null references auth.users(id),
+  client_name text not null,
+  client_document text,
+  client_phone text,
+  client_email text,
+  status text not null default 'draft' check (status in ('draft', 'sent', 'accepted', 'rejected')),
+  total numeric(12,2) not null default 0,
+  discount numeric(12,2) not null default 0,
+  public_token text unique,
+  acceptance_code text,
+  accept_attempts integer not null default 0,
+  accept_locked_until timestamptz,
+  valid_until date,
+  payment_terms text,
+  notes text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
 );
 
-ALTER TABLE budgets ENABLE ROW LEVEL SECURITY;
+-- Corrige bancos criados com a versao antiga do schema
+alter table public.budgets add column if not exists client_email text;
+alter table public.budgets add column if not exists discount numeric(12,2) not null default 0;
+alter table public.budgets add column if not exists acceptance_code text;
+alter table public.budgets add column if not exists accept_attempts integer not null default 0;
+alter table public.budgets add column if not exists accept_locked_until timestamptz;
+alter table public.budgets add column if not exists notes text;
 
--- Usuario autenticado ve seus orcamentos
-CREATE POLICY "Usuarios veem seus orcamentos" ON budgets
-  FOR SELECT TO authenticated
-  USING (company_id IN (
-    SELECT id FROM companies WHERE owner_id = (SELECT auth.uid())
-  ));
+alter table public.budgets enable row level security;
 
--- Usuario autenticado pode criar
-CREATE POLICY "Usuarios podem criar orcamentos" ON budgets
-  FOR INSERT TO authenticated
-  WITH CHECK (company_id IN (
-    SELECT id FROM companies WHERE owner_id = (SELECT auth.uid())
-  ));
+drop policy if exists "Usuarios veem seus orcamentos" on public.budgets;
+create policy "Usuarios veem seus orcamentos" on public.budgets
+  for select to authenticated
+  using (company_id in (select id from public.companies where owner_id = (select auth.uid())));
 
--- Usuario autenticado pode editar
-CREATE POLICY "Usuarios podem editar orcamentos" ON budgets
-  FOR UPDATE TO authenticated
-  USING (company_id IN (
-    SELECT id FROM companies WHERE owner_id = (SELECT auth.uid())
-  ))
-  WITH CHECK (company_id IN (
-    SELECT id FROM companies WHERE owner_id = (SELECT auth.uid())
-  ));
+drop policy if exists "Usuarios podem criar orcamentos" on public.budgets;
+create policy "Usuarios podem criar orcamentos" on public.budgets
+  for insert to authenticated
+  with check (company_id in (select id from public.companies where owner_id = (select auth.uid())));
 
--- Usuario autenticado pode deletar
-CREATE POLICY "Usuarios podem deletar orcamentos" ON budgets
-  FOR DELETE TO authenticated
-  USING (company_id IN (
-    SELECT id FROM companies WHERE owner_id = (SELECT auth.uid())
-  ));
+drop policy if exists "Usuarios podem editar orcamentos" on public.budgets;
+create policy "Usuarios podem editar orcamentos" on public.budgets
+  for update to authenticated
+  using (company_id in (select id from public.companies where owner_id = (select auth.uid())))
+  with check (company_id in (select id from public.companies where owner_id = (select auth.uid())));
 
--- Publico pode ver orcamentos com status 'sent' ou 'accepted' via public_token
-CREATE POLICY "Publico ve orcamentos enviados" ON budgets
-  FOR SELECT TO anon
-  USING (status IN ('sent', 'accepted'));
+drop policy if exists "Usuarios podem deletar orcamentos" on public.budgets;
+create policy "Usuarios podem deletar orcamentos" on public.budgets
+  for delete to authenticated
+  using (company_id in (select id from public.companies where owner_id = (select auth.uid())));
 
--- ============================================
--- 4. budget_items (itens de linha)
--- ============================================
-CREATE TABLE budget_items (
-  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-  budget_id UUID NOT NULL REFERENCES budgets(id) ON DELETE CASCADE,
-  description TEXT NOT NULL,
-  quantity NUMERIC(10,2) NOT NULL DEFAULT 1,
-  unit_price NUMERIC(12,2) NOT NULL DEFAULT 0,
-  total NUMERIC(12,2) NOT NULL DEFAULT 0,
-  order_index INTEGER NOT NULL DEFAULT 0,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+-- IMPORTANTE: nao criar policy de SELECT para "anon" nesta tabela.
+-- O acesso publico e feito somente pelas funcoes abaixo, que exigem o token.
+
+-- ============================================================
+-- 4. budget_items
+-- ============================================================
+create table if not exists public.budget_items (
+  id uuid primary key default uuid_generate_v4(),
+  budget_id uuid not null references public.budgets(id) on delete cascade,
+  description text not null,
+  quantity numeric(10,2) not null default 1,
+  unit_price numeric(12,2) not null default 0,
+  total numeric(12,2) not null default 0,
+  order_index integer not null default 0,
+  created_at timestamptz not null default now()
 );
 
-ALTER TABLE budget_items ENABLE ROW LEVEL SECURITY;
+alter table public.budget_items enable row level security;
 
--- Usuario ve itens dos seus orcamentos
-CREATE POLICY "Usuarios veem itens dos seus orcamentos" ON budget_items
-  FOR SELECT TO authenticated
-  USING (budget_id IN (
-    SELECT id FROM budgets WHERE company_id IN (
-      SELECT id FROM companies WHERE owner_id = (SELECT auth.uid())
+drop policy if exists "Usuarios veem itens dos seus orcamentos" on public.budget_items;
+create policy "Usuarios veem itens dos seus orcamentos" on public.budget_items
+  for select to authenticated
+  using (budget_id in (
+    select id from public.budgets where company_id in (
+      select id from public.companies where owner_id = (select auth.uid())
     )
   ));
 
--- Publico ve itens de orcamentos enviados
-CREATE POLICY "Publico ve itens de orcamentos enviados" ON budget_items
-  FOR SELECT TO anon
-  USING (budget_id IN (
-    SELECT id FROM budgets WHERE status IN ('sent', 'accepted')
-  ));
-
--- Usuario pode criar/editar/deletar itens dos seus orcamentos
-CREATE POLICY "Usuarios podem gerenciar itens" ON budget_items
-  FOR INSERT TO authenticated
-  WITH CHECK (budget_id IN (
-    SELECT id FROM budgets WHERE company_id IN (
-      SELECT id FROM companies WHERE owner_id = (SELECT auth.uid())
+drop policy if exists "Usuarios podem gerenciar itens" on public.budget_items;
+create policy "Usuarios podem gerenciar itens" on public.budget_items
+  for insert to authenticated
+  with check (budget_id in (
+    select id from public.budgets where company_id in (
+      select id from public.companies where owner_id = (select auth.uid())
     )
   ));
 
-CREATE POLICY "Usuarios podem editar itens" ON budget_items
-  FOR UPDATE TO authenticated
-  USING (budget_id IN (
-    SELECT id FROM budgets WHERE company_id IN (
-      SELECT id FROM companies WHERE owner_id = (SELECT auth.uid())
+drop policy if exists "Usuarios podem editar itens" on public.budget_items;
+create policy "Usuarios podem editar itens" on public.budget_items
+  for update to authenticated
+  using (budget_id in (
+    select id from public.budgets where company_id in (
+      select id from public.companies where owner_id = (select auth.uid())
     )
   ))
-  WITH CHECK (budget_id IN (
-    SELECT id FROM budgets WHERE company_id IN (
-      SELECT id FROM companies WHERE owner_id = (SELECT auth.uid())
+  with check (budget_id in (
+    select id from public.budgets where company_id in (
+      select id from public.companies where owner_id = (select auth.uid())
     )
   ));
 
-CREATE POLICY "Usuarios podem deletar itens" ON budget_items
-  FOR DELETE TO authenticated
-  USING (budget_id IN (
-    SELECT id FROM budgets WHERE company_id IN (
-      SELECT id FROM companies WHERE owner_id = (SELECT auth.uid())
+drop policy if exists "Usuarios podem deletar itens" on public.budget_items;
+create policy "Usuarios podem deletar itens" on public.budget_items
+  for delete to authenticated
+  using (budget_id in (
+    select id from public.budgets where company_id in (
+      select id from public.companies where owner_id = (select auth.uid())
     )
   ));
 
--- ============================================
--- 5. plans (planos de assinatura)
--- ============================================
-CREATE TABLE plans (
-  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-  name TEXT NOT NULL,
-  price NUMERIC(10,2) NOT NULL,
-  billing_interval TEXT NOT NULL DEFAULT 'monthly',
-  features JSONB DEFAULT '[]',
-  mercadopago_plan_id TEXT,
-  highlighted BOOLEAN DEFAULT false,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+-- ============================================================
+-- 5. profiles
+-- ============================================================
+create table if not exists public.profiles (
+  id uuid primary key references auth.users(id) on delete cascade,
+  full_name text,
+  avatar_url text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
 );
 
-ALTER TABLE plans ENABLE ROW LEVEL SECURITY;
+alter table public.profiles enable row level security;
 
--- Publico pode ver planos
-CREATE POLICY "Todos podem ver planos" ON plans
-  FOR SELECT TO anon, authenticated
-  USING (true);
+drop policy if exists "Usuarios veem seus perfis" on public.profiles;
+create policy "Usuarios veem seus perfis" on public.profiles
+  for select to authenticated
+  using (id = (select auth.uid()));
 
--- ============================================
--- 6. subscriptions (assinaturas)
--- ============================================
-CREATE TABLE subscriptions (
-  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-  company_id UUID NOT NULL REFERENCES companies(id) ON DELETE CASCADE,
-  plan_id UUID NOT NULL REFERENCES plans(id),
-  status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('active', 'pending', 'cancelled', 'past_due')),
-  mercadopago_subscription_id TEXT,
-  mercadopago_preapproval_id TEXT,
-  current_period_start TIMESTAMPTZ,
-  current_period_end TIMESTAMPTZ,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
-);
+drop policy if exists "Usuarios podem editar seus perfis" on public.profiles;
+create policy "Usuarios podem editar seus perfis" on public.profiles
+  for update to authenticated
+  using (id = (select auth.uid()))
+  with check (id = (select auth.uid()));
 
-ALTER TABLE subscriptions ENABLE ROW LEVEL SECURITY;
+-- ============================================================
+-- 6. Trigger: cria profile + empresa no signup
+-- ============================================================
+create or replace function public.handle_new_user()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_name text;
+  v_company text;
+begin
+  v_name := nullif(new.raw_user_meta_data ->> 'full_name', '');
 
-CREATE POLICY "Usuarios veem suas assinaturas" ON subscriptions
-  FOR SELECT TO authenticated
-  USING (company_id IN (
-    SELECT id FROM companies WHERE owner_id = (SELECT auth.uid())
-  ));
+  insert into public.profiles (id, full_name)
+  values (new.id, coalesce(v_name, new.email))
+  on conflict (id) do nothing;
 
--- ============================================
--- 7. payments (historico de pagamentos)
--- ============================================
-CREATE TABLE payments (
-  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-  subscription_id UUID REFERENCES subscriptions(id) ON DELETE SET NULL,
-  company_id UUID NOT NULL REFERENCES companies(id) ON DELETE CASCADE,
-  mercadopago_payment_id TEXT,
-  status TEXT NOT NULL DEFAULT 'pending',
-  amount NUMERIC(12,2) NOT NULL,
-  paid_at TIMESTAMPTZ,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
-);
+  v_company := case
+    when v_name is not null then 'Empresa de ' || v_name
+    else 'Minha Empresa'
+  end;
 
-ALTER TABLE payments ENABLE ROW LEVEL SECURITY;
+  insert into public.companies (owner_id, name)
+  values (new.id, v_company)
+  on conflict (owner_id) do nothing;
 
-CREATE POLICY "Usuarios veem seus pagamentos" ON payments
-  FOR SELECT TO authenticated
-  USING (company_id IN (
-    SELECT id FROM companies WHERE owner_id = (SELECT auth.uid())
-  ));
-
--- ============================================
--- 8. profiles (perfil do usuario)
--- ============================================
-CREATE TABLE profiles (
-  id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
-  full_name TEXT,
-  avatar_url TEXT,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-
-ALTER TABLE profiles ENABLE ROW LEVEL SECURITY;
-
-CREATE POLICY "Usuarios veem seus perfis" ON profiles
-  FOR SELECT TO authenticated
-  USING (id = (SELECT auth.uid()));
-
-CREATE POLICY "Usuarios podem editar seus perfis" ON profiles
-  FOR UPDATE TO authenticated
-  USING (id = (SELECT auth.uid()))
-  WITH CHECK (id = (SELECT auth.uid()));
-
--- ============================================
--- Trigger para criar profile automaticamente no signup
--- ============================================
-CREATE OR REPLACE FUNCTION handle_new_user()
-RETURNS TRIGGER
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = ''
-AS $$
-BEGIN
-  INSERT INTO public.profiles (id, full_name)
-  VALUES (NEW.id, NEW.raw_user_meta_data ->> 'full_name');
-  RETURN NEW;
-END;
+  return new;
+end;
 $$;
 
-CREATE TRIGGER on_auth_user_created
-  AFTER INSERT ON auth.users
-  FOR EACH ROW
-  EXECUTE FUNCTION handle_new_user();
+drop trigger if exists on_auth_user_created on auth.users;
+create trigger on_auth_user_created
+  after insert on auth.users
+  for each row
+  execute function public.handle_new_user();
 
--- ============================================
--- Indices para performance
--- ============================================
-CREATE INDEX idx_budgets_company_id ON budgets(company_id);
-CREATE INDEX idx_budgets_status ON budgets(status);
-CREATE INDEX idx_budgets_public_token ON budgets(public_token);
-CREATE INDEX idx_budget_items_budget_id ON budget_items(budget_id);
-CREATE INDEX idx_clients_company_id ON clients(company_id);
-CREATE INDEX idx_subscriptions_company_id ON subscriptions(company_id);
-CREATE INDEX idx_payments_company_id ON payments(company_id);
+-- ============================================================
+-- 7. Acesso publico ao orcamento (somente via token)
+-- ============================================================
+-- Retorna apenas os campos necessarios para exibir o orcamento.
+-- Nunca retorna acceptance_code, created_by ou outros dados internos.
+create or replace function public.get_public_budget(p_token text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  b public.budgets;
+begin
+  if p_token is null or length(p_token) < 10 then
+    return null;
+  end if;
 
--- ============================================
--- Expor tabelas via Data API
--- ============================================
-GRANT SELECT, INSERT, UPDATE, DELETE ON companies TO authenticated;
-GRANT SELECT ON companies TO anon;
+  select * into b
+  from public.budgets
+  where public_token = p_token
+    and status in ('sent', 'accepted')
+  limit 1;
 
-GRANT SELECT, INSERT, UPDATE, DELETE ON clients TO authenticated;
+  if not found then
+    return null;
+  end if;
 
-GRANT SELECT, INSERT, UPDATE, DELETE ON budgets TO authenticated;
-GRANT SELECT ON budgets TO anon;
+  return jsonb_build_object(
+    'budget', jsonb_build_object(
+      'id', b.id,
+      'client_name', b.client_name,
+      'client_document', b.client_document,
+      'client_phone', b.client_phone,
+      'client_email', b.client_email,
+      'status', b.status,
+      'total', b.total,
+      'discount', b.discount,
+      'valid_until', b.valid_until,
+      'payment_terms', b.payment_terms,
+      'notes', b.notes,
+      'created_at', b.created_at,
+      'updated_at', b.updated_at
+    ),
+    'items', coalesce(
+      (select jsonb_agg(to_jsonb(i) order by i.order_index)
+       from public.budget_items i
+       where i.budget_id = b.id),
+      '[]'::jsonb
+    ),
+    'company', (
+      select jsonb_build_object('name', c.name, 'document', c.document)
+      from public.companies c
+      where c.id = b.company_id
+    )
+  );
+end;
+$$;
 
-GRANT SELECT, INSERT, UPDATE, DELETE ON budget_items TO authenticated;
-GRANT SELECT ON budget_items TO anon;
+-- Valida o codigo de seguranca no servidor e marca o orcamento como aceito.
+-- Limita a 5 tentativas; depois disso bloqueia por 15 minutos.
+create or replace function public.accept_public_budget(p_token text, p_code text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_status text;
+  v_code text;
+  v_attempts integer;
+  v_locked timestamptz;
+begin
+  select status, acceptance_code, accept_attempts, accept_locked_until
+    into v_status, v_code, v_attempts, v_locked
+  from public.budgets
+  where public_token = p_token;
 
-GRANT SELECT, INSERT, UPDATE, DELETE ON profiles TO authenticated;
+  if not found then
+    return jsonb_build_object('accepted', false, 'error', 'Orcamento nao encontrado.');
+  end if;
 
-GRANT SELECT ON plans TO authenticated, anon;
+  if v_status = 'accepted' then
+    return jsonb_build_object('accepted', true);
+  end if;
 
-GRANT SELECT ON subscriptions TO authenticated;
+  if v_status <> 'sent' then
+    return jsonb_build_object('accepted', false, 'error', 'Este orcamento nao esta disponivel para aceite.');
+  end if;
 
-GRANT SELECT ON payments TO authenticated;
+  if v_locked is not null and v_locked > now() then
+    return jsonb_build_object(
+      'accepted', false,
+      'error', 'Muitas tentativas incorretas. Tente novamente em alguns minutos.'
+    );
+  end if;
+
+  if p_code is null or p_code is distinct from v_code then
+    v_attempts := coalesce(v_attempts, 0) + 1;
+
+    update public.budgets
+       set accept_attempts = v_attempts,
+           accept_locked_until = case
+             when v_attempts >= 5 then now() + interval '15 minutes'
+             else accept_locked_until
+           end
+     where public_token = p_token;
+
+    return jsonb_build_object('accepted', false, 'error', 'Codigo de seguranca incorreto.');
+  end if;
+
+  update public.budgets
+     set status = 'accepted',
+         accept_attempts = 0,
+         accept_locked_until = null,
+         updated_at = now()
+   where public_token = p_token
+     and status = 'sent';
+
+  return jsonb_build_object('accepted', true);
+end;
+$$;
+
+revoke all on function public.get_public_budget(text) from public;
+revoke all on function public.accept_public_budget(text, text) from public;
+grant execute on function public.get_public_budget(text) to anon, authenticated;
+grant execute on function public.accept_public_budget(text, text) to anon, authenticated;
+
+-- ============================================================
+-- 8. Permissoes (RLS e a camada de autorizacao)
+-- ============================================================
+revoke all on public.companies, public.clients, public.budgets, public.budget_items, public.profiles from anon;
+revoke all on public.companies, public.clients, public.budgets, public.budget_items, public.profiles from authenticated;
+
+grant select, insert, update, delete on public.companies to authenticated;
+grant select, insert, update, delete on public.clients to authenticated;
+grant select, insert, update, delete on public.budgets to authenticated;
+grant select, insert, update, delete on public.budget_items to authenticated;
+grant select, insert, update on public.profiles to authenticated;
+
+-- ============================================================
+-- 9. Indices
+-- ============================================================
+create index if not exists idx_budgets_company_id on public.budgets(company_id);
+create index if not exists idx_budgets_status on public.budgets(status);
+create index if not exists idx_budgets_public_token on public.budgets(public_token);
+create index if not exists idx_budget_items_budget_id on public.budget_items(budget_id);
+create index if not exists idx_clients_company_id on public.clients(company_id);

@@ -1,79 +1,126 @@
-# Ostrion - Sistema de Orçamentos Inteligente
+# Ostrion
 
-![Ostrion Logo](https://img.shields.io/badge/Ostrion-v0.1.0-blue)
+Plataforma gratuita para criação, gestão e compartilhamento de orçamentos profissionais.
 
-## 📋 Sobre o Projeto
+O Ostrion permite que empresas cadastrem seus dados, gerenciem clientes, criem orçamentos com múltiplos itens, gerem PDFs, compartilhem um link público e recebam o aceite do cliente com código de segurança.
 
-Ostrion é uma plataforma SaaS completa que permite empresários criar orçamentos profissionais para clientes, gerar PDFs, compartilhar links online e gerenciar assinaturas mensais.
+> **Versão pública / open source.** Esta versão foi preparada para publicação no GitHub. A integração de pagamentos (Mercado Pago) e o rastreamento de conversões (Meta Pixel + Conversions API) existiam na versão comercial do projeto e **foram removidos** por completo. O aplicativo agora é gratuito, sem cobrança e sem rastreamento de marketing.
 
-## ✨ Funcionalidades
+## Funcionalidades
 
-- 📝 **Orçamentos Personalizados** - Crie orçamentos com sua marca e identidade visual
-- 📄 **Geração de PDF** - PDFs profissionais prontos para impressão ou envio
-- 🔗 **Links Online** - Compartilhe orçamentos via link exclusivo
-- 📱 **Multiplataforma** - Acesse via web ou aplicativo Android (em breve)
-- 📊 **Relatórios e Analytics** - Acompanhe métricas e conversões
-- 🔒 **100% Seguro** - Criptografia de ponta a ponta
+- Autenticação com e-mail e senha (Supabase Auth)
+- Dashboard com visão geral dos orçamentos
+- Cadastro e reutilização de clientes
+- Criação de orçamentos com itens, quantidades, descontos e condições
+- Geração de PDF profissional no navegador
+- Link público do orçamento + código de segurança de 4 dígitos para aceite
+- Isolamento de dados por empresa via Row Level Security (RLS)
+- Layout responsivo (desktop e mobile)
 
-## 🚀 Tecnologias
+## Stack
 
-- **Frontend**: Next.js 15 (App Router)
-- **Linguagem**: TypeScript
-- **Estilização**: Tailwind CSS
-- **Mobile**: React Native (futuro)
-- **Backend**: Next.js API Routes (futuro)
-- **Banco de Dados**: PostgreSQL (futuro)
-- **Autenticação**: NextAuth.js (futuro)
+- [Next.js 15](https://nextjs.org/) (App Router)
+- [React 19](https://react.dev/) + TypeScript
+- [Tailwind CSS](https://tailwindcss.com/)
+- [Supabase](https://supabase.com/) (Postgres, Auth e RLS)
+- [@react-pdf/renderer](https://react-pdf.org/) para os PDFs
+- [Resend](https://resend.com/) para e-mails transacionais
 
-## 🛠️ Instalação
+## Estrutura
+
+```
+src/
+  app/
+    api/                 # Rotas de API (budgets, clients, company, auth)
+    dashboard/           # Área autenticada
+    o/[token]/           # Página pública do orçamento
+    auth/                # Login e cadastro
+    legal/               # Privacidade, termos, segurança e cookies
+  components/            # Componentes reutilizáveis (PDF, ícone)
+  lib/                   # Clientes Supabase, tipos e utilitários
+  middleware.ts          # Proteção das rotas /dashboard
+scripts/
+  schema.sql             # Schema completo do banco + RLS + funções públicas
+  run-migration.js       # Executa o schema via DATABASE_URL
+  db-query.js            # Consulta auxiliar
+  upload-templates.js    # Configura templates de e-mail no Supabase
+supabase/                # Configuração local do Supabase (opcional)
+```
+
+## Como rodar localmente
+
+### 1. Pré-requisitos
+
+- Node.js 20+
+- Um projeto Supabase (free tier serve)
+
+### 2. Instalar dependências
 
 ```bash
-# Instalar dependências
 npm install
+```
 
-# Executar servidor de desenvolvimento
+### 3. Configurar variáveis de ambiente
+
+Copie `.env.example` para `.env.local` e preencha:
+
+```bash
+cp .env.example .env.local
+```
+
+| Variável | Obrigatória | Descrição |
+| --- | --- | --- |
+| `NEXT_PUBLIC_SUPABASE_URL` | Sim | URL do projeto Supabase |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Sim | Chave pública (anon) do Supabase |
+| `SUPABASE_SERVICE_ROLE_KEY` | Sim | Chave service role, usada apenas no servidor |
+| `NEXT_PUBLIC_SITE_URL` | Sim | URL pública do site (ex.: `http://localhost:3000`) |
+| `RESEND_API_KEY` | Opcional | Envio de e-mails transacionais |
+| `DATABASE_URL` | Opcional | Conexão direta com o Postgres, usada só pelos scripts |
+
+> Nunca versione `.env.local`. O arquivo já está no `.gitignore`.
+
+### 4. Criar o banco
+
+No SQL Editor do Supabase, execute o conteúdo de [`scripts/schema.sql`](scripts/schema.sql).
+
+O script cria as tabelas, ativa RLS, cria o trigger que gera perfil + empresa no cadastro e define as funções públicas `get_public_budget` e `accept_public_budget`.
+
+Alternativa via linha de comando:
+
+```bash
+# Defina DATABASE_URL no .env.local
+node scripts/run-migration.js
+```
+
+### 5. Rodar
+
+```bash
 npm run dev
-
-# Build para produção
-npm run build
-
-# Iniciar servidor de produção
-npm start
 ```
 
-Acesse [http://localhost:3000](http://localhost:3000) para ver o resultado.
+Acesse [http://localhost:3000](http://localhost:3000).
 
-## 📁 Estrutura do Projeto
+## Scripts
 
-```
-Ostrion/
-├── src/
-│   └── app/
-│       ├── layout.tsx      # Layout principal
-│       ├── page.tsx        # Landing page
-│       └── globals.css     # Estilos globais
-├── public/                 # Arquivos estáticos
-├── .github/               # Configurações do GitHub
-├── next.config.ts         # Configuração do Next.js
-├── tailwind.config.ts     # Configuração do Tailwind
-└── package.json           # Dependências
+```bash
+npm run dev        # ambiente de desenvolvimento
+npm run build      # build de produção
+npm run start      # servidor de produção
+npm run lint       # ESLint
+npm run typecheck  # TypeScript sem emitir arquivos
 ```
 
-## 🎯 Roadmap
+## Segurança
 
-- [x] Landing page
-- [ ] Sistema de autenticação
-- [ ] Dashboard do usuário
-- [ ] Editor de orçamentos
-- [ ] Geração de PDF
-- [ ] Sistema de compartilhamento de links
-- [ ] Integração de pagamentos
-- [ ] Aplicativo Android
+- RLS habilitado em todas as tabelas; cada usuário acessa apenas os dados da própria empresa.
+- O acesso público ao orçamento é feito exclusivamente por funções `SECURITY DEFINER` que exigem o token do orçamento.
+- O código de aceite **nunca** é enviado ao navegador; a validação acontece no banco.
+- Rotas de API validam a sessão e a propriedade da empresa em todas as operações.
+- Cabeçalhos de segurança (CSP, HSTS, `X-Frame-Options`, `nosniff`, etc.) configurados em `next.config.ts`.
+- Erros internos do banco não são expostos ao cliente.
 
-## 📝 Licença
+Encontrou uma vulnerabilidade? Veja [`SECURITY.md`](SECURITY.md).
 
-Este projeto está sob a licença MIT.
+## Licença
 
-## 👨‍💻 Autor
-
-Desenvolvido com ❤️ por Mateus
+Distribuído sob a licença MIT. Veja [`LICENSE`](LICENSE).

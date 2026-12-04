@@ -1,20 +1,6 @@
 import OstrionIcon from "@/components/OstrionIcon";
-import { createClient } from "@/lib/supabase/server";
 
-interface Plan {
-  id: string;
-  name: string;
-  price: number;
-  features: string[];
-  highlighted: boolean;
-}
-
-export default async function Home() {
-  const supabase = await createClient();
-  const { data: plans } = await supabase.from("plans").select("*").order("price");
-
-  const plansData: Plan[] = plans || [];
-
+export default function Home() {
   return (
     <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-purple-50">
       {/* Header */}
@@ -159,91 +145,54 @@ export default async function Home() {
         </div>
       </section>
 
-      {/* Pricing Section - Dynamic from DB */}
+      {/* Pricing Section */}
       <section id="planos" className="container mx-auto px-4 py-20 bg-gradient-to-br from-blue-50 to-purple-50 rounded-3xl my-20">
         <div className="text-center mb-16">
           <h2 className="text-4xl md:text-5xl font-bold mb-4">
-            Planos para todo{" "}
+            Simples assim:{" "}
             <span className="bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent">
-              tamanho de negocio
+              gratuito
             </span>
           </h2>
-          <p className="text-xl text-gray-600">Escolha o plano ideal para voce. Cancele quando quiser.</p>
+          <p className="text-xl text-gray-600">
+            Todos os recursos liberados, sem mensalidade e sem cartao de credito.
+          </p>
         </div>
 
-        <div className={`grid gap-8 max-w-4xl mx-auto ${plansData.length === 1 ? "grid-cols-1 justify-center" : "md:grid-cols-2"}`}>
-          {plansData.map((plan) => {
-            const isPro = plan.price > 0;
-            const isFree = plan.price === 0;
+        <div className="max-w-xl mx-auto">
+          <div className="relative p-8 rounded-2xl bg-gradient-to-br from-blue-600 to-purple-600 shadow-2xl">
+            <h3 className="text-2xl font-bold mb-2 text-white">Plano Completo</h3>
+            <p className="mb-6 text-blue-100">Para qualquer tamanho de negocio</p>
 
-            return (
-              <div
-                key={plan.id}
-                className={`relative p-8 rounded-2xl transition-all ${
-                  plan.highlighted
-                    ? "bg-gradient-to-br from-blue-600 to-purple-600 shadow-2xl scale-105"
-                    : "bg-white shadow-lg border border-gray-100"
-                }`}
-              >
-                {plan.highlighted && (
-                  <div className="absolute -top-3 left-1/2 -translate-x-1/2 bg-white/20 text-white text-xs font-bold px-4 py-1 rounded-full backdrop-blur">
-                    MAIS POPULAR
-                  </div>
-                )}
+            <div className="mb-6">
+              <span className="text-5xl font-bold text-white">R$ 0</span>
+              <span className="text-blue-100">/mes</span>
+            </div>
 
-                <h3 className={`text-2xl font-bold mb-2 ${plan.highlighted ? "text-white" : "text-gray-800"}`}>
-                  {plan.name}
-                </h3>
-                <p className={`mb-6 ${plan.highlighted ? "text-blue-100" : "text-gray-600"}`}>
-                  {isFree ? "Para quem esta comecando" : "Para empresas em crescimento"}
-                </p>
+            <ul className="space-y-4 mb-8 text-white">
+              {[
+                "Orcamentos ilimitados",
+                "Clientes salvos e reutilizaveis",
+                "PDF profissional sem marca d'agua",
+                "Links online para compartilhar",
+                "Aceite do cliente com codigo de seguranca",
+              ].map((feature) => (
+                <li key={feature} className="flex items-center">
+                  <svg className="w-5 h-5 mr-3 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                  </svg>
+                  {feature}
+                </li>
+              ))}
+            </ul>
 
-                <div className="mb-6">
-                  {isPro ? (
-                    <>
-                      <span className={`text-2xl line-through mr-2 ${plan.highlighted ? "text-white/50" : "text-gray-400"}`}>
-                        R$ 50
-                      </span>
-                      <span className={`text-5xl font-bold ${plan.highlighted ? "text-white" : "text-gray-800"}`}>
-                        R$ {plan.price}
-                      </span>
-                    </>
-                  ) : (
-                    <span className={`text-5xl font-bold ${plan.highlighted ? "text-white" : "text-gray-800"}`}>
-                      Gratis
-                    </span>
-                  )}
-                  <span className={`${plan.highlighted ? "text-blue-100" : "text-gray-500"}`}>/mes</span>
-                </div>
-
-                {Array.isArray(plan.features) && plan.features.length > 0 && (
-                  <ul className={`space-y-4 mb-8 ${plan.highlighted ? "text-white" : "text-gray-600"}`}>
-                    {plan.features.map((f: string, i: number) => (
-                      <li key={i} className="flex items-center">
-                        <svg className={`w-5 h-5 mr-3 shrink-0 ${plan.highlighted ? "text-white" : "text-green-500"}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                        </svg>
-                        {f}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-
-                <a
-                  href={isFree ? "/auth" : "/auth"}
-                  className={`block w-full py-3 rounded-lg font-semibold text-center transition ${
-                    plan.highlighted
-                      ? "bg-white text-blue-600 hover:shadow-lg"
-                      : isFree
-                        ? "bg-gray-100 text-gray-800 hover:bg-gray-200"
-                        : "bg-gradient-to-r from-blue-600 to-purple-600 text-white hover:shadow-lg"
-                  }`}
-                >
-                  {isFree ? "Comecar Gratis" : "Assinar Pro"}
-                </a>
-              </div>
-            );
-          })}
+            <a
+              href="/auth"
+              className="block w-full py-3 rounded-lg font-semibold text-center bg-white text-blue-600 hover:shadow-lg transition"
+            >
+              Comecar agora
+            </a>
+          </div>
         </div>
       </section>
 
@@ -259,7 +208,7 @@ export default async function Home() {
           <a href="/auth" className="inline-block px-8 py-4 bg-white text-blue-600 rounded-lg text-lg font-semibold hover:shadow-2xl transition">
             Acessar Plataforma
           </a>
-          <p className="mt-4 text-sm opacity-75">Nao precisa cartao de credito &bull; Cancele quando quiser</p>
+          <p className="mt-4 text-sm opacity-75">Gratuito &bull; Sem cartao de credito &bull; Sem limites</p>
         </div>
       </section>
 

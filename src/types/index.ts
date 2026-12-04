@@ -55,41 +55,6 @@ export interface Profile {
   updated_at: string;
 }
 
-export interface Plan {
-  id: string;
-  name: string;
-  price: number;
-  billing_interval: string;
-  features: string[];
-  mercadopago_plan_id: string | null;
-  highlighted: boolean;
-  created_at: string;
-}
-
-export interface Subscription {
-  id: string;
-  company_id: string;
-  plan_id: string;
-  status: "active" | "pending" | "cancelled" | "past_due";
-  mercadopago_subscription_id: string | null;
-  mercadopago_preapproval_id: string | null;
-  current_period_start: string | null;
-  current_period_end: string | null;
-  created_at: string;
-  updated_at: string;
-}
-
-export interface Payment {
-  id: string;
-  subscription_id: string | null;
-  company_id: string;
-  mercadopago_payment_id: string | null;
-  status: string;
-  amount: number;
-  paid_at: string | null;
-  created_at: string;
-}
-
 export interface Database {
   public: {
     Tables: {
@@ -98,9 +63,6 @@ export interface Database {
       clients: { Row: Client; Insert: Omit<Client, "id" | "created_at" | "updated_at">; Update: Partial<Omit<Client, "id">> };
       companies: { Row: Company; Insert: Omit<Company, "id" | "created_at" | "updated_at">; Update: Partial<Omit<Company, "id">> };
       profiles: { Row: Profile; Insert: Omit<Profile, "created_at" | "updated_at">; Update: Partial<Omit<Profile, "id">> };
-      plans: { Row: Plan; Insert: Omit<Plan, "id" | "created_at">; Update: Partial<Omit<Plan, "id">> };
-      subscriptions: { Row: Subscription; Insert: Omit<Subscription, "id" | "created_at" | "updated_at">; Update: Partial<Omit<Subscription, "id">> };
-      payments: { Row: Payment; Insert: Omit<Payment, "id" | "created_at">; Update: Partial<Omit<Payment, "id">> };
     };
   };
 }

@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
 
 export default function SuportePage() {
   const [copied, setCopied] = useState(false);
@@ -59,12 +58,8 @@ export default function SuportePage() {
 
         <div className="mt-8 p-4 bg-gray-50 rounded-xl">
           <p className="text-sm text-gray-500">
-            Respondemos em ate 24 horas uteis. Para questoes urgentes sobre sua assinatura, acesse a
-            pagina de{" "}
-            <Link href="/dashboard/planos" className="text-blue-600 hover:underline font-medium">
-              Planos
-            </Link>
-            .
+            Respondemos em ate 24 horas uteis. A plataforma e gratuita e nao possui cobranca
+            de assinatura; se precisar de ajuda com seus orcamentos, fale com a gente.
           </p>
         </div>
       </div>

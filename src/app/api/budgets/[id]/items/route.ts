@@ -49,7 +49,7 @@ export async function POST(
     .insert(insertData)
     .select();
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (error) return NextResponse.json({ error: "Erro interno. Tente novamente." }, { status: 500 });
 
   return NextResponse.json(data);
 }
@@ -82,7 +82,7 @@ export async function PUT(
     }));
 
     const { error } = await supabase.from("budget_items").insert(insertData);
-    if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+    if (error) return NextResponse.json({ error: "Erro interno. Tente novamente." }, { status: 500 });
   }
 
   return NextResponse.json({ success: true });

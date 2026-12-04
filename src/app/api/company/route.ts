@@ -12,7 +12,7 @@ export async function GET() {
     .eq("owner_id", user.id)
     .single();
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 404 });
+  if (error) return NextResponse.json({ error: "Nao encontrado." }, { status: 404 });
 
   return NextResponse.json(data);
 }
@@ -36,7 +36,7 @@ export async function PUT(request: Request) {
     .update(updateData)
     .eq("owner_id", user.id);
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (error) return NextResponse.json({ error: "Erro interno. Tente novamente." }, { status: 500 });
 
   // Re-busca para retornar os dados atualizados
   const { data: updated, error: fetchError } = await supabase

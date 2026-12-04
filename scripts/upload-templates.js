@@ -1,6 +1,16 @@
 const fs = require("fs");
 const path = require("path");
 
+const projectRef = process.env.SUPABASE_PROJECT_REF;
+const accessToken = process.env.SUPABASE_ACCESS_TOKEN;
+
+if (!projectRef || !accessToken) {
+  console.error(
+    "Defina SUPABASE_PROJECT_REF e SUPABASE_ACCESS_TOKEN antes de rodar este script."
+  );
+  process.exit(1);
+}
+
 const confirmHtml = fs.readFileSync(path.join(process.cwd(), "email-templates/confirm-signup.html"), "utf8").replace(/\n\s*/g, " ").trim();
 const resetHtml = fs.readFileSync(path.join(process.cwd(), "email-templates/reset-password.html"), "utf8").replace(/\n\s*/g, " ").trim();
 
@@ -20,13 +30,13 @@ const body = {
 const options = {
   method: "PATCH",
   headers: {
-    Authorization: `Bearer ${process.env.SUPABASE_ACCESS_TOKEN}`,
+    Authorization: `Bearer ${accessToken}`,
     "Content-Type": "application/json",
   },
   body: JSON.stringify(body),
 };
 
-fetch("https://api.supabase.com/v1/projects/fetgfqitgpgnnpswvsfl/config/auth", options)
+fetch(`https://api.supabase.com/v1/projects/${projectRef}/config/auth`, options)
   .then(async (r) => {
     const text = await r.text();
     console.log("Status:", r.status);

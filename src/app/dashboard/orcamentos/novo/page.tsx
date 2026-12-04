@@ -4,8 +4,6 @@ import { useState, useEffect, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { supabase } from "@/lib/supabase";
-import { getCurrentPlan, getMonthlyBudgetCount } from "@/lib/plans";
-import { trackEvent } from "@/lib/meta-pixel";
 import type { Client } from "@/types";
 
 interface FormItem {
@@ -46,9 +44,6 @@ function NovoOrcamentoContent() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [companyId, setCompanyId] = useState("");
-  const [isFreePlan, setIsFreePlan] = useState(false);
-  const [monthlyCount, setMonthlyCount] = useState(0);
-  const [showLimitModal, setShowLimitModal] = useState(false);
 
   useEffect(() => {
     async function load() {
@@ -64,23 +59,13 @@ function NovoOrcamentoContent() {
       if (!company) { setLoading(false); return; }
       setCompanyId(company.id);
 
-      const [clientData, plan, count] = await Promise.all([
-        supabase
-          .from("clients")
-          .select("*")
-          .eq("company_id", company.id)
-          .order("name"),
-        getCurrentPlan(company.id),
-        getMonthlyBudgetCount(company.id),
-      ]);
+      const { data: clientData } = await supabase
+        .from("clients")
+        .select("*")
+        .eq("company_id", company.id)
+        .order("name");
 
-      setClients(clientData.data || []);
-      setMonthlyCount(count);
-
-      if (plan.isFree) {
-        setIsFreePlan(true);
-        setClientMode("manual");
-      }
+      setClients(clientData || []);
 
       // Modo edicao: carregar orcamento existente
       if (editId) {
@@ -185,11 +170,6 @@ function NovoOrcamentoContent() {
   async function handleSave(status: "draft" | "sent") {
     setError("");
 
-    if (isFreePlan && monthlyCount >= 15 && !editId) {
-      setShowLimitModal(true);
-      return;
-    }
-
     const clientName = clientMode === "manual" ? manualClient.name : selectedClient?.name;
     const clientDoc = clientMode === "manual" ? (manualClient.document || null) : (selectedClient?.document || null);
     const clientPhone = clientMode === "manual" ? (manualClient.phone || null) : (selectedClient?.phone || null);
@@ -252,8 +232,6 @@ function NovoOrcamentoContent() {
 
         if (insertError) throw insertError;
         budgetId = newBudget.id;
-
-        trackEvent("Lead", { content_name: clientName || "orcamento" });
       }
 
       if (budgetId) {
@@ -311,10 +289,9 @@ function NovoOrcamentoContent() {
               <div className="flex bg-gray-100 rounded-lg p-0.5 text-xs">
                 <button
                   type="button"
-                  onClick={() => { if (!isFreePlan) setClientMode("select"); }}
-                  disabled={isFreePlan}
-                  className={`px-3 py-1.5 rounded-md font-medium transition ${isFreePlan ? "text-gray-400 cursor-not-allowed" : clientMode === "select" ? "bg-white shadow text-gray-800" : "text-gray-500"}`}
-                  title={isFreePlan ? "Disponivel nos planos pagos" : "Cliente salvo"}
+                  onClick={() => setClientMode("select")}
+                  className={`px-3 py-1.5 rounded-md font-medium transition ${clientMode === "select" ? "bg-white shadow text-gray-800" : "text-gray-500"}`}
+                  title="Cliente salvo"
                 >
                   Salvo
                 </button>
@@ -529,21 +506,6 @@ function NovoOrcamentoContent() {
             </div>
           </div>
 
-          {isFreePlan && (
-            <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 text-sm">
-              <p className="font-semibold text-amber-800 mb-1">Plano Gratuito</p>
-              <p className="text-amber-700">
-                {monthlyCount}/15 orcamentos este mes
-              </p>
-              <Link
-                href="/dashboard/planos"
-                className="inline-block mt-2 text-amber-700 font-medium underline hover:text-amber-900"
-              >
-                Fazer upgrade
-              </Link>
-            </div>
-          )}
-
           <button
             type="button"
             disabled={saving}
@@ -570,37 +532,6 @@ function NovoOrcamentoContent() {
           </Link>
         </div>
       </div>
-
-      {showLimitModal && (
-        <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4" onClick={() => setShowLimitModal(false)}>
-          <div className="bg-white rounded-2xl shadow-2xl p-6 w-full max-w-sm text-center" onClick={(e) => e.stopPropagation()}>
-            <div className="w-14 h-14 bg-amber-100 rounded-full flex items-center justify-center mx-auto mb-4">
-              <svg className="w-7 h-7 text-amber-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-              </svg>
-            </div>
-            <h3 className="text-lg font-bold text-gray-800 mb-2">Limite Atingido</h3>
-            <p className="text-sm text-gray-500 mb-6">
-              Voce atingiu o limite de <strong>15 orcamentos este mes</strong> no plano Gratuito. 
-              Faca upgrade para o plano Pro e crie orcamentos ilimitados.
-            </p>
-            <div className="flex gap-3">
-              <button
-                onClick={() => setShowLimitModal(false)}
-                className="flex-1 py-2.5 border-2 border-gray-200 text-gray-600 rounded-lg font-semibold text-sm hover:bg-gray-50 transition"
-              >
-                Fechar
-              </button>
-              <Link
-                href="/dashboard/planos"
-                className="flex-1 py-2.5 bg-gradient-to-r from-blue-600 to-purple-600 text-white rounded-lg font-semibold text-sm hover:shadow-lg transition text-center"
-              >
-                Fazer Upgrade
-              </Link>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

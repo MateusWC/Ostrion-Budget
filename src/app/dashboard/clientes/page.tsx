@@ -1,9 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import Link from "next/link";
 import { supabase } from "@/lib/supabase";
-import { getCurrentPlan } from "@/lib/plans";
 import type { Client } from "@/types";
 
 const emptyForm = { name: "", document: "", phone: "", email: "" };
@@ -17,7 +15,6 @@ export default function ClientesPage() {
   const [form, setForm] = useState(emptyForm);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
-  const [isFreePlan, setIsFreePlan] = useState(false);
 
   async function loadClients() {
     const { data: { user } } = await supabase.auth.getUser();
@@ -32,16 +29,12 @@ export default function ClientesPage() {
     if (!company) { setLoading(false); return; }
     setCompanyId(company.id);
 
-    const [plan, { data }] = await Promise.all([
-      getCurrentPlan(company.id),
-      supabase
-        .from("clients")
-        .select("*")
-        .eq("company_id", company.id)
-        .order("name"),
-    ]);
+    const { data } = await supabase
+      .from("clients")
+      .select("*")
+      .eq("company_id", company.id)
+      .order("name");
 
-    setIsFreePlan(plan.isFree);
     setClients(data || []);
     setLoading(false);
   }
@@ -142,18 +135,6 @@ export default function ClientesPage() {
           <h1 className="text-2xl font-bold text-gray-800">Clientes</h1>
           <p className="text-gray-500 mt-1">{clients.length} clientes cadastrados</p>
         </div>
-        {isFreePlan ? (
-          <Link
-            href="/dashboard/planos"
-            className="px-5 py-2.5 bg-gray-400 text-white rounded-lg font-semibold flex items-center gap-2"
-            title="Disponivel nos planos pagos"
-          >
-            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-            </svg>
-            Fazer Upgrade
-          </Link>
-        ) : (
           <button
             onClick={openCreateModal}
             className="px-5 py-2.5 bg-gradient-to-r from-blue-600 to-purple-600 text-white rounded-lg font-semibold hover:shadow-lg transition flex items-center gap-2"
@@ -163,17 +144,7 @@ export default function ClientesPage() {
             </svg>
             Novo Cliente
           </button>
-        )}
       </div>
-
-      {isFreePlan && (
-        <div className="mb-6 p-4 bg-amber-50 border border-amber-200 rounded-xl text-sm">
-          <p className="font-semibold text-amber-800 mb-1">Plano Gratuito</p>
-          <p className="text-amber-700">
-            O cadastro de clientes esta disponivel a partir do plano Professional. No Gratuito, voce pode preencher os dados do cliente manualmente em cada orcamento.
-          </p>
-        </div>
-      )}
 
       {loading ? (
         <div className="bg-white rounded-xl shadow-md p-12 text-center">

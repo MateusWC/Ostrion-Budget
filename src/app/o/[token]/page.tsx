@@ -20,51 +20,38 @@ export default function PublicOrcamentoPage() {
 
   async function acceptBudget() {
     if (!budget) return;
-    if (acceptCode !== budget.acceptance_code) {
-      setAcceptError("Codigo de seguranca incorreto.");
-      return;
-    }
     setAccepting(true);
     setAcceptError("");
-    const { error } = await supabase
-      .from("budgets")
-      .update({ status: "accepted", updated_at: new Date().toISOString() })
-      .eq("id", budget.id);
 
-    if (!error) {
+    const { data, error } = await supabase.rpc("accept_public_budget", {
+      p_token: token,
+      p_code: acceptCode,
+    });
+
+    if (!error && data?.accepted) {
       setBudget({ ...budget, status: "accepted" });
       setShowAcceptModal(false);
     } else {
-      setAcceptError("Erro ao aceitar. Tente novamente.");
+      setAcceptError(data?.error || "Erro ao aceitar. Tente novamente.");
     }
     setAccepting(false);
   }
 
   useEffect(() => {
     async function load() {
-      const { data: b, error } = await supabase
-        .from("budgets")
-        .select("*")
-        .eq("public_token", token)
-        .single();
+      const { data, error } = await supabase.rpc("get_public_budget", {
+        p_token: token,
+      });
 
-      if (error || !b) { setBudget(null); setLoading(false); return; }
+      if (error || !data?.budget) {
+        setBudget(null);
+        setLoading(false);
+        return;
+      }
 
-      const { data: it } = await supabase
-        .from("budget_items")
-        .select("*")
-        .eq("budget_id", b.id)
-        .order("order_index");
-
-      const { data: co } = await supabase
-        .from("companies")
-        .select("*")
-        .eq("id", b.company_id)
-        .single();
-
-      setBudget(b);
-      setItems(it || []);
-      setCompany(co);
+      setBudget(data.budget);
+      setItems(data.items || []);
+      setCompany(data.company || null);
       setLoading(false);
     }
     load();
@@ -244,7 +231,9 @@ export default function PublicOrcamentoPage() {
               <div>
                 <p className="text-gray-400">Validade</p>
                 <p className="font-medium text-gray-800">
-                  {new Date(budget.valid_until + "T00:00:00").toLocaleDateString("pt-BR")}
+                  {budget.valid_until
+                    ? new Date(budget.valid_until + "T00:00:00").toLocaleDateString("pt-BR")
+                    : "A combinar"}
                 </p>
               </div>
               <div>

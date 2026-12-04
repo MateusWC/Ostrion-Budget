@@ -36,7 +36,7 @@ export default function LegalPage() {
               <li>Nome da empresa e CPF/CNPJ (fornecido por voce)</li>
               <li>Nome, documento, telefone e email dos seus clientes (inseridos por voce nos orcamentos)</li>
               <li>Email de login (via autenticacao Supabase)</li>
-              <li>Dados de assinatura (gerenciados pelo Mercado Pago, nao armazenamos dados de cartao)</li>
+              <li>Dados de uso necessarios para manter a seguranca e o funcionamento da plataforma</li>
             </ul>
             <h3 className="font-semibold text-gray-800">Uso dos dados</h3>
             <ul className="list-disc pl-5 space-y-1">
@@ -56,7 +56,6 @@ export default function LegalPage() {
             <ul className="list-disc pl-5 space-y-1">
               <li>Mantemos seus dados enquanto sua conta estiver ativa</li>
               <li>Apos cancelamento, os dados podem ser retidos por ate 90 dias para recuperacao, sendo excluidos permanentemente apos esse periodo</li>
-              <li>Dados financeiros podem ser mantidos pelo prazo exigido pela legislacao fiscal brasileira</li>
             </ul>
           </div>
         </section>
@@ -72,16 +71,15 @@ export default function LegalPage() {
           <div className="bg-white rounded-xl shadow-md p-6 space-y-4 text-gray-600 text-sm leading-relaxed">
             <h3 className="font-semibold text-gray-800">1. Servico</h3>
             <p>
-              A Ostrion e uma plataforma SaaS para criacao e gerenciamento de orcamentos comerciais.
-              O servico e oferecido nos planos Gratuito (limitado a 15 orcamentos/mes, com marca d&apos;agua
-              Ostrion no PDF) e Pro (R$30/mes, ilimitado, sem marca d&apos;agua, clientes salvos).
+              A Ostrion e uma plataforma para criacao e gerenciamento de orcamentos comerciais.
+              Esta versao e disponibilizada de forma gratuita, com todos os recursos liberados:
+              orcamentos ilimitados, clientes salvos, PDF sem marca d&apos;agua e links online.
             </p>
 
-            <h3 className="font-semibold text-gray-800">2. Assinatura</h3>
+            <h3 className="font-semibold text-gray-800">2. Gratuidade</h3>
             <p>
-              A assinatura do plano Pro e processada pelo Mercado Pago, com cobranca recorrente mensal.
-              Voce pode cancelar a qualquer momento pela pagina de Planos no dashboard. O cancelamento
-              entra em vigor ao final do ciclo de cobranca atual.
+              A plataforma nao possui cobranca, assinatura ou periodo de teste. Nao solicitamos
+              dados de cartao de credito e nao armazenamos informacoes de pagamento.
             </p>
 
             <h3 className="font-semibold text-gray-800">3. Uso adequado</h3>
@@ -141,9 +139,8 @@ export default function LegalPage() {
 
             <h3 className="font-semibold text-gray-800">Pagamentos</h3>
             <p>
-              Nao armazenamos dados de cartao de credito. Todo o processamento de pagamentos
-              e feito por provedor certificado (PCI DSS), com validacao de autenticidade das
-              notificacoes de transacao.
+              A plataforma e gratuita e nao processa pagamentos. Nenhum dado de cartao de credito
+              e solicitado ou armazenado.
             </p>
 
             <h3 className="font-semibold text-gray-800">Reporte de vulnerabilidades</h3>
@@ -190,7 +187,7 @@ export default function LegalPage() {
             <h3 className="font-semibold text-gray-800">Compartilhamento com terceiros</h3>
             <p>
               Seus dados podem ser compartilhados apenas com processadores essenciais para o
-              funcionamento do servico (provedor de pagamento e infraestrutura de hospedagem),
+              funcionamento do servico (infraestrutura de hospedagem e envio de emails),
               sempre sob contratos com clausulas de confidencialidade e protecao de dados.
               Nao vendemos nem cedemos seus dados para fins de marketing.
             </p>
@@ -215,21 +212,14 @@ export default function LegalPage() {
             <h3 className="font-semibold text-gray-800">Tipos de cookies utilizados</h3>
             <ul className="list-disc pl-5 space-y-1">
               <li><strong>Essenciais:</strong> necessarios para autenticacao e manutencao da sessao. Sem eles, nao e possivel acessar o dashboard.</li>
-              <li><strong>Funcionais:</strong> armazenam preferencias de uso (como tema e idioma) para melhorar a experiencia.</li>
-              <li><strong>Marketing:</strong> utilizados para medir a eficacia dos nossos anuncios e entender como os usuarios chegam ate nos. Incluem o Meta Pixel (Facebook). So sao ativados com o seu consentimento.</li>
             </ul>
             <p>
-              Utilizamos o banner de consentimento exibido na primeira visita para obter sua
-              preferencia. Voce pode alterar sua escolha a qualquer momento limpando os cookies
-              do navegador e revisitando a plataforma.
-            </p>
-            <p>
-              Nao compartilhamos dados de navegacao com redes sociais para fins de marketing
-              sem o seu consentimento explicito.
+              Nao utilizamos cookies de marketing, rastreamento publicitario ou pixels de redes
+              sociais. Nenhum dado de navegacao e compartilhado com terceiros para fins de publicidade.
             </p>
             <p>
               Voce pode gerenciar ou desativar cookies nas configuracoes do seu navegador,
-              porem alguns recursos da plataforma podem deixar de funcionar corretamente.
+              porem os cookies essenciais sao necessarios para o funcionamento da plataforma.
             </p>
           </div>
         </section>
