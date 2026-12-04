@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { supabase } from "@/lib/supabase";
+import { formatDocument, formatPhone } from "@/lib/format";
 import type { Client } from "@/types";
 
 const emptyForm = { name: "", document: "", phone: "", email: "" };
@@ -40,31 +41,6 @@ export default function ClientesPage() {
   }
 
   useEffect(() => { loadClients(); }, []);
-
-  function formatPhone(value: string): string {
-    const nums = value.replace(/\D/g, "").slice(0, 11);
-    if (nums.length <= 2) return nums;
-    if (nums.length <= 7) return `(${nums.slice(0, 2)}) ${nums.slice(2)}`;
-    return `(${nums.slice(0, 2)}) ${nums.slice(2, 7)}-${nums.slice(7)}`;
-  }
-
-  function formatDocument(value: string): string {
-    const nums = value.replace(/\D/g, "");
-    const isCpf = nums.length <= 11;
-    if (isCpf) {
-      const c = nums.slice(0, 11);
-      if (c.length <= 3) return c;
-      if (c.length <= 6) return `${c.slice(0, 3)}.${c.slice(3)}`;
-      if (c.length <= 9) return `${c.slice(0, 3)}.${c.slice(3, 6)}.${c.slice(6)}`;
-      return `${c.slice(0, 3)}.${c.slice(3, 6)}.${c.slice(6, 9)}-${c.slice(9)}`;
-    }
-    const c = nums.slice(0, 14);
-    if (c.length <= 2) return c;
-    if (c.length <= 5) return `${c.slice(0, 2)}.${c.slice(2)}`;
-    if (c.length <= 8) return `${c.slice(0, 2)}.${c.slice(2, 5)}.${c.slice(5)}`;
-    if (c.length <= 12) return `${c.slice(0, 2)}.${c.slice(2, 5)}.${c.slice(5, 8)}/${c.slice(8)}`;
-    return `${c.slice(0, 2)}.${c.slice(2, 5)}.${c.slice(5, 8)}/${c.slice(8, 12)}-${c.slice(12)}`;
-  }
 
   function openCreateModal() {
     setEditingId(null);

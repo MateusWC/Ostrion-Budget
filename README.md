@@ -106,9 +106,25 @@ Acesse [http://localhost:3000](http://localhost:3000).
 npm run dev        # ambiente de desenvolvimento
 npm run build      # build de produção
 npm run start      # servidor de produção
-npm run lint       # ESLint
+npm run lint       # ESLint (CLI)
 npm run typecheck  # TypeScript sem emitir arquivos
+npm test           # testes unitários (Vitest)
+npm run test:watch # testes em modo watch
 ```
+
+## Testes
+
+Os testes unitários ficam em `src/**/*.test.ts` e usam [Vitest](https://vitest.dev/).
+
+```bash
+npm test
+```
+
+A integração contínua (`.github/workflows/ci.yml`) roda lint, typecheck, testes e build em cada push/PR para `main`.
+
+## Páginas legais
+
+A página `/legal` é a fonte única de privacidade, termos, segurança, LGPD e cookies. As rotas antigas `/privacidade` e `/termos` redirecionam para as âncoras correspondentes.
 
 ## Segurança
 
